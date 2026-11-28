@@ -487,6 +487,14 @@
       el("label", { class: "felt" }, "Sekunder barna kan angre et trykk", inn("angre_sekunder", { type: "number", min: 0, max: 600, style: "width:100px" })),
       el("button", { class: "knapp", onclick: () => gjor(async () => { await api("PUT", "api/innstillinger", I); const r = await api("POST", "api/test/skjerm"); toast(r.ok ? "Sendt til skjermen" : "Fikk ikke åpnet – sjekk ID og adresse"); }) }, "Lagre og test skjermen")));
 
+    f.append(el("h2", {}, "💡 Feiringslys"), el("div", { class: "kort" },
+      el("p", { class: "hint", style: "margin-top:0" }, "Når en stjerne godkjennes, går disse lysene gjennom regnbuens farger mens feiringen vises – i litt forskjellig rekkefølge og mønster hver gang. Etterpå settes lysene tilbake slik de var (også av, hvis de var av). Bruk lys som kan vise farger."),
+      el("div", { class: "valg" }, sjekk("feiringslys_aktiv", "Feiringslys er på")),
+      el("label", { class: "felt" }, "Lys (adskilt med komma)", inn("feiringslys", { placeholder: "light.gang_1, light.gang_2" })),
+      el("div", { class: "rad" }, el("label", { class: "felt" }, "Lysstyrke dag (%)", inn("feiringslys_styrke", { type: "number", min: 1, max: 100, style: "width:100px" })),
+        el("label", { class: "felt" }, "Lysstyrke stille tid (%)", inn("feiringslys_styrke_stille", { type: "number", min: 1, max: 100, style: "width:100px" }))),
+      el("button", { class: "knapp", onclick: () => gjor(async () => { await api("PUT", "api/innstillinger", I); const r = await api("POST", "api/test/lys"); toast(r.ok ? "Regnbue! 🌈" : "Fant ingen lys å feire med"); }) }, "Lagre og test lysene")));
+
     f.append(el("h2", {}, "✅ Godkjenning"), el("div", { class: "kort" },
       el("p", { class: "hint", style: "margin-top:0" }, "Oppgaver som må godkjennes sender et varsel med knappene «Godkjenn» og «Ikke helt ennå». Skriv én eller flere notify-tjenester, adskilt med komma."),
       el("label", { class: "felt" }, "Varsle", inn("varsle_tjeneste", { placeholder: "notify.mobile_app_telefon, notify.mobile_app_telefon_2" }))));

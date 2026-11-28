@@ -66,6 +66,10 @@ Vis den på veggskjermen på én av disse måtene:
 
 Barnesiden er bare for hjemmenettet. Ikke åpne porten mot internett. Porten (8210 som standard) kan endres under appens Nettverk-innstillinger i Home Assistant – husk da å endre adressen under Innstillinger → Veggskjermen.
 
+## Feiringslys
+
+Under **Innstillinger → Feiringslys** velger du lys som skal feire med. Når en stjerne godkjennes, går de gjennom regnbuens farger i noen sekunder mens feiringen vises på skjermen – noen ganger likt, andre ganger «jager» fargene hverandre mellom lysene. Lysene tas et øyeblikksbilde av først og settes tilbake etterpå, også hvis de var av. I stille tid brukes lavere lysstyrke.
+
 ## NFC-kort og lesere
 
 Et kort kan

@@ -269,6 +269,11 @@ def lag_admin(sb: Stjerneboka, ha: HAKobling, bildemappe: Path) -> web.Applicati
     async def test_lyd(_req):
         return web.json_response({"ok": await ha.si("Dette er Stjerneboka. Bra jobba!", fanfare=True)})
 
+    @routes.post("/api/test/lys")
+    @fanget
+    async def test_lys(_req):
+        return web.json_response({"ok": await ha.feiringslys(test=True)})
+
     @routes.post("/api/test/skjerm")
     @fanget
     async def test_skjerm(_req):

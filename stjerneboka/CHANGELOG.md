@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.2.4
+
+- Feiringslys: valgte lys går gjennom regnbuens farger når en stjerne godkjennes, med variasjon i mønster og rekkefølge, og settes tilbake etterpå. Svakere i stille tid.
+
 ## 0.2.3
 
 - Ny feiring: «Godt jobba!» med tegningen av oppgaven i stort format, en stor stjerne som stemples på, og en tilfeldig animasjon oppå – konfetti, stjerneregn, fyrverkeri, raketter, ballonger eller glitterspiral.

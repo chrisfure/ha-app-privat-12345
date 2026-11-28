@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import random
 
 import aiohttp
 
@@ -50,6 +51,8 @@ class HAKobling:
         self._publiser_naa = asyncio.Event()
         self._ko: list[tuple[str, dict]] = []
         self._publisert: set[str] = set()
+        self._lys_aktiv = False
+        self._lys_slutt = 0.0
 
     @property
     def _hoder(self) -> dict:
@@ -120,6 +123,47 @@ class HAKobling:
             "content": {"type": "iframe", "url": inn["barneside_url"], "aspect_ratio": "170%"},
         })
 
+    # ------------------------------------------------------------ feiringslys
+    REGNBUE = (0, 30, 55, 120, 190, 235, 285)   # rød, oransje, gul, grønn, turkis, blå, lilla (hue)
+
+    def _feiringslys(self) -> list[str]:
+        return [x.strip() for x in (self.sb.inn.get("feiringslys") or "").split(",") if x.strip().startswith("light.")]
+
+    async def feiringslys(self, sekunder: float = 3.6, test: bool = False) -> bool:
+        """Lar lysene gå gjennom regnbuefargene mens feiringen vises, og setter dem tilbake etterpå.
+        Kommer det en ny stjerne mens lysene feirer, forlenges feiringen i stedet for å starte på nytt."""
+        lys = self._feiringslys()
+        if not lys or (self.sb.inn.get("feiringslys_aktiv") != "1" and not test):
+            return False
+        loop = asyncio.get_running_loop()
+        self._lys_slutt = max(self._lys_slutt, loop.time() + sekunder)
+        if self._lys_aktiv:
+            return True
+        self._lys_aktiv = True
+        styrke = int(float(self.sb.inn.get("feiringslys_styrke_stille" if self.sb.i_stilletid() else "feiringslys_styrke")
+                           or 80))
+        try:
+            await self.tjeneste("scene", "create", {"scene_id": "stjerneboka_for_feiring", "snapshot_entities": lys})
+            # Variasjon: hvor i regnbuen vi starter, hvilken vei vi går, og om lysene «jager» hverandre eller skifter likt
+            start, retning = random.randrange(7), random.choice((1, -1))
+            jag = len(lys) > 1 and random.random() < 0.6
+            steg = 0
+            while loop.time() < self._lys_slutt:
+                kall = []
+                for i, e in enumerate(lys):
+                    hue = self.REGNBUE[(start + retning * steg + (i * 2 if jag else 0)) % 7]
+                    kall.append(self.tjeneste("light", "turn_on", {"entity_id": e, "hs_color": [hue, 100],
+                                                                    "brightness_pct": max(1, min(100, styrke)),
+                                                                    "transition": 0.4}))
+                await asyncio.gather(*kall)
+                steg += 1
+                await asyncio.sleep(0.6)
+            await asyncio.sleep(0.2)
+            await self.tjeneste("scene", "turn_on", {"entity_id": "scene.stjerneboka_for_feiring", "transition": 1})
+        finally:
+            self._lys_aktiv = False
+        return True
+
     def _varsel_tjenester(self) -> list[str]:
         return [t.strip().split(".", 1)[1] for t in (self.sb.inn.get("varsle_tjeneste") or "").split(",")
                 if t.strip().startswith("notify.")]
@@ -167,6 +211,8 @@ class HAKobling:
             })
             if d.get("kilde") == "kort" and self.sb.inn.get("vis_ved_kort") == "1":
                 await self.vis_skjerm()
+            if (hva == "registrert" and r.get("status") == "godkjent") or hva == "godkjent":
+                asyncio.create_task(self.feiringslys())
             # Stemmen kan ta flere sekunder – ikke la den holde igjen sensorer og varsler
             asyncio.create_task(self.si(d["melding"],
                                         fanfare=hva in ("registrert", "godkjent") and r.get("status") != "venter"))
