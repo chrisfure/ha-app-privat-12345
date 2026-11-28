@@ -10,6 +10,7 @@ Ukepenger = poeng fra pengeoppgaver × kroner per poeng (når det er slått på)
 """
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from datetime import datetime, time, timedelta
@@ -25,7 +26,9 @@ OKT_NAVN = {"morgen": "Morgen", "dag": "Dag", "kveld": "Kveld", "hele_dagen": "H
 SPERRER = ("okt", "dag", "intervall", "fri")
 FARGER = ("rosa", "blaa", "lilla", "gronn", "oransje", "gul")
 INNEBYGDE_BILDER = ("tannpuss", "gre_haret", "do", "kle_pa", "neseskylling", "ta_av_bordet",
-                    "dekke_bordet", "rydde_rommet", "rydde_leker", "oppvaskmaskin", "skittentoy")
+                    "dekke_bordet", "rydde_rommet", "rydde_leker", "oppvaskmaskin", "skittentoy",
+                    "neseolje", "medisin", "temperatur")
+PLASTERBOKA_HVA = ("legemiddel", "temperatur", "notat")
 
 STANDARD = {
     "morgen_fra": "04:00", "dag_fra": "12:00", "kveld_fra": "16:00",
@@ -50,7 +53,13 @@ MALER = [
     {"navn": "Gre håret", "bilde": "innebygd:gre_haret", "type": "rutine", "poeng": 1, "nar": "morgen,kveld",
      "sperre": "okt", "ros": "gredd håret"},
     {"navn": "Neseskylling", "bilde": "innebygd:neseskylling", "type": "rutine", "poeng": 1, "nar": "morgen,kveld",
-     "sperre": "okt", "ros": "skylt nesen"},
+     "sperre": "okt", "ros": "skylt nesen", "plasterboka": {"hva": "legemiddel", "legemiddel": "Neseskylling"}},
+    {"navn": "Neseolje", "bilde": "innebygd:neseolje", "type": "rutine", "poeng": 1, "nar": "kveld",
+     "sperre": "okt", "ros": "tatt neseolje", "plasterboka": {"hva": "legemiddel", "legemiddel": "Neseolje"}},
+    {"navn": "Ta medisin", "bilde": "innebygd:medisin", "type": "rutine", "poeng": 1, "nar": "hele_dagen",
+     "sperre": "intervall", "intervall_min": 240, "godkjenning": 1, "ros": "tatt medisinen"},
+    {"navn": "Måle temperatur", "bilde": "innebygd:temperatur", "type": "rutine", "poeng": 1, "nar": "hele_dagen",
+     "sperre": "intervall", "intervall_min": 60, "ros": "målt temperaturen", "plasterboka": {"hva": "temperatur"}},
     {"navn": "Ta av bordet", "bilde": "innebygd:ta_av_bordet", "type": "familie", "poeng": 1, "nar": "hele_dagen",
      "sperre": "intervall", "intervall_min": 120, "ros": "tatt av bordet"},
     {"navn": "Dekke bordet", "bilde": "innebygd:dekke_bordet", "type": "familie", "poeng": 2, "nar": "hele_dagen",
@@ -267,6 +276,8 @@ class Stjerneboka:
             ut["maks_per_dag"] = max(0, min(20, int(d["maks_per_dag"] or 0)))
         if "ros" in d:
             ut["ros"] = str(d["ros"] or "").strip()[:80]
+        if "plasterboka" in d:
+            ut["plasterboka"] = self._rens_plasterboka(d["plasterboka"])
         if "barn" in d:
             gyldige = {b["id"] for b in self.db.barn()}
             ut["barn"] = [int(b) for b in d["barn"] or [] if int(b) in gyldige]
@@ -275,6 +286,65 @@ class Stjerneboka:
         if typ == "rutine":
             ut["penger"] = 0
         return ut
+
+    @staticmethod
+    def _rens_plasterboka(v) -> str:
+        """Kobling til Plasterboka: {"hva": legemiddel|temperatur|notat, "legemiddel": navn, "notat": tekst}."""
+        if isinstance(v, str):
+            v = json.loads(v) if v.strip() else {}
+        v = v or {}
+        hva = v.get("hva") or ""
+        if not hva:
+            return ""
+        if hva not in PLASTERBOKA_HVA:
+            raise Feil("Ukjent valg for Plasterboka")
+        ut = {"hva": hva}
+        if hva == "legemiddel":
+            lm = str(v.get("legemiddel") or "").strip()[:40]
+            if not lm:
+                raise Feil("Skriv navnet på legemiddelet slik det heter i Plasterboka")
+            ut["legemiddel"] = lm
+        notat = str(v.get("notat") or "").strip()[:200]
+        if notat:
+            ut["notat"] = notat
+        return json.dumps(ut, ensure_ascii=False)
+
+    @staticmethod
+    def plasterboka_valg(o: dict | None) -> dict:
+        try:
+            return json.loads((o or {}).get("plasterboka") or "{}") or {}
+        except ValueError:
+            return {}
+
+    def plasterboka_hendelse(self, r: dict, t: datetime | None = None) -> dict | None:
+        """Data til hendelsen «plasterboka_registrer» når en koblet oppgave er godkjent."""
+        if not r or r.get("status") != "godkjent" or not r.get("oppgave_id"):
+            return None
+        o = self.db.en_oppgave(r["oppgave_id"])
+        valg = self.plasterboka_valg(o)
+        b = self.db.ett_barn(r["barn_id"])
+        if not valg.get("hva") or not b:
+            return None
+        t = t or naa()
+        ekstra = json.loads(r.get("ekstra") or "{}")
+        ev = {"barn": b["navn"], "ref": f"stjerneboka:{r['id']}", "av": "Stjerneboka"}
+        minutter = int((t - fra_iso(r["tid"])).total_seconds() // 60)
+        if minutter >= 2:
+            ev["minutter_siden"] = minutter
+        if valg["hva"] == "legemiddel":
+            ev["legemiddel"] = valg["legemiddel"]
+            if valg.get("notat"):
+                ev["notat"] = valg["notat"]
+        elif valg["hva"] == "temperatur":
+            if ekstra.get("temperatur") is not None:
+                ev["temperatur"] = ekstra["temperatur"]
+                if valg.get("notat"):
+                    ev["notat"] = valg["notat"]
+            else:
+                ev["notat"] = valg.get("notat") or "Temperatur målt (verdien ble ikke lagt inn i Stjerneboka)"
+        else:
+            ev["notat"] = valg.get("notat") or o["navn"]
+        return ev
 
     def lagre_oppgave(self, d: dict, oid: int | None = None) -> dict:
         if oid is not None and not self.db.en_oppgave(oid):
@@ -340,8 +410,14 @@ class Stjerneboka:
         return o.get("ros") or f"gjort «{o['navn'].lower()}»"
 
     def registrer(self, barn_id: int, oppgave_id: int, kilde: str = "skjerm", av: str | None = None,
-                  t: datetime | None = None) -> dict:
+                  t: datetime | None = None, temperatur=None) -> dict:
         t = t or naa()
+        ekstra = {}
+        if temperatur not in (None, ""):
+            temp = round(float(str(temperatur).replace(",", ".")), 1)
+            if not 34 <= temp <= 43:
+                raise Feil("Temperaturen må være mellom 34 og 43 °C")
+            ekstra["temperatur"] = temp
         b = self.db.ett_barn(barn_id)
         if not b or not b["aktiv"]:
             raise Feil("Ukjent barn")
@@ -368,6 +444,7 @@ class Stjerneboka:
             "barn_id": barn_id, "oppgave_id": oppgave_id, "oppgave_navn": o["navn"], "tid": til_iso(t),
             "status": "venter" if o["godkjenning"] else "godkjent", "poeng": o["poeng"],
             "penger": o["penger"], "type": o["type"], "kilde": kilde, "av": av,
+            "ekstra": json.dumps(ekstra) if ekstra else None,
         })
         antall = self.stjerner_i_dag(barn_id, t)
         if r["status"] == "venter":
@@ -552,6 +629,7 @@ class Stjerneboka:
                         "ferdig": st["ferdig"], "venter": st["venter"], "antall_i_dag": st["antall_i_dag"],
                         "fri": o["sperre"] == "fri", "maks_per_dag": st["maks_per_dag"],
                         "brukt_i_dag": st["brukt_i_dag"],
+                        "spor_temperatur": self.plasterboka_valg(o).get("hva") == "temperatur",
                         "angre_id": st["siste_id"] if kan_angre else None}
                 if o["type"] == "rutine":
                     na.append(kort)

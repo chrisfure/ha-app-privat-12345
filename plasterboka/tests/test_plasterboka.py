@@ -132,3 +132,27 @@ def test_episoder_og_frisk(pb):
     s = pb.sensorer()
     assert s["sensor.plasterboka_ola"]["state"] == "syk"
     assert s["sensor.plasterboka_kari"]["state"] == "frisk"
+
+
+def test_rutine_uten_dose_gjor_ikke_barnet_sykt(pb):
+    lm = pb.lagre_legemiddel({"navn": "Neseskylling", "virkestoff": "Saltvann", "uten_dose": True, "rutine": True})
+    r = pb.registrer({"barn_id": 1, "legemiddel_id": lm["id"], "kilde_ref": "stjerneboka:7"}, kilde="ha")
+    assert r["dose_mg"] is None and r["episode_id"] is None
+    assert pb.beskriv(r)["tittel"] == "Neseskylling"
+    assert pb.status_barn(pb.db.ett_barn(1))["syk"] is False
+    # Med feber i tillegg blir det en vanlig sykdomsperiode, rutinen holdes utenfor
+    pb.registrer({"barn_id": 1, "temp": 38.9})
+    assert pb.status_barn(pb.db.ett_barn(1))["syk"] is True
+    assert pb.db.registrering(r["id"])["episode_id"] is None
+
+
+def test_slett_ref_fjerner_registrering(pb):
+    pb.registrer({"barn_id": 2, "notat": "Målt", "kilde_ref": "stjerneboka:9"}, kilde="ha")
+    assert pb.slett_ref("stjerneboka:9") == 1
+    assert pb.db.med_ref("stjerneboka:9") == []
+
+
+def test_vanlig_legemiddel_krever_fortsatt_dose(pb):
+    lm = pb.lagre_legemiddel({"navn": "Paracet", "virkestoff": "Paracetamol"})
+    with pytest.raises(Exception, match="dose"):
+        pb.registrer({"barn_id": 1, "legemiddel_id": lm["id"]})

@@ -242,9 +242,9 @@
     $("doser").replaceChildren(...st.doser.map((d) => {
       const std = d.standard_mg;
       const venter = !!d.neste_kl;
-      const giTekst = std ? (d.mg_per_ml ? `${tall(std / d.mg_per_ml, 1)} ml` : `${tall(std)} mg`) : "Gi";
+      const giTekst = d.uten_dose ? "Gjort" : std ? (d.mg_per_ml ? `${tall(std / d.mg_per_ml, 1)} ml` : `${tall(std)} mg`) : "Gi";
       const under = d.siste
-        ? `Sist kl. ${d.siste.kl}${lokalDag(d.siste.tid) !== lokalDag(new Date()) ? ` ${dato(d.siste.tid)}` : ""} · ${tall(d.siste.mg)} mg${d.siste.legemiddel && d.siste.legemiddel !== d.navn ? ` (${d.siste.legemiddel})` : ""}`
+        ? `Sist kl. ${d.siste.kl}${lokalDag(d.siste.tid) !== lokalDag(new Date()) ? ` ${dato(d.siste.tid)}` : ""}${d.siste.mg != null ? ` · ${tall(d.siste.mg)} mg` : ""}${d.uten_dose && d.antall_i_dag ? ` · ${d.antall_i_dag}× i dag` : ""}${d.siste.legemiddel && d.siste.legemiddel !== d.navn ? ` (${d.siste.legemiddel})` : ""}`
         : "Ikke gitt den siste tiden";
       const deler = [
         el("div", { class: "dose-topp" },
@@ -289,7 +289,7 @@
       if (r.legemiddel_id || r.symptomer?.length) tittel.append(" · ");
     }
     const resten = [];
-    if (r.legemiddel_id) resten.push(`${r.legemiddel} ${r.dose_ml ? `${tall(r.dose_ml)} ml` : `${tall(r.dose_mg)} mg`}`);
+    if (r.legemiddel_id) resten.push(r.dose_mg == null ? r.legemiddel : `${r.legemiddel} ${r.dose_ml ? `${tall(r.dose_ml)} ml` : `${tall(r.dose_mg)} mg`}`);
     if (r.symptomer?.length) resten.push(r.symptomer.join(", "));
     if (resten.length) tittel.append(resten.join(" · "));
     if (!tittel.textContent) tittel.textContent = "Notat";
@@ -331,6 +331,7 @@
   }
 
   async function giDose(st, d) {
+    if (d.uten_dose) { vibrer(); await lagreRegistrering({ barn_id: st.barn.id, legemiddel_id: d.legemiddel_id }); return; }
     if (!d.standard_mg) { aapneRegistrering({ barnId: st.barn.id, seksjon: "med", legemiddelId: d.legemiddel_id }); return; }
     vibrer();
     await lagreRegistrering({ barn_id: st.barn.id, legemiddel_id: d.legemiddel_id, dose_mg: d.standard_mg });
@@ -380,10 +381,10 @@
 
     // Legemidler som kan velges: aktive for barnet + det som allerede er registrert
     const doseinfo = Object.fromEntries((st?.doser || []).map((d) => [d.legemiddel_id, d]));
-    const valgbare = (st?.doser || []).map((d) => ({ id: d.legemiddel_id, navn: d.navn, mg_per_ml: d.mg_per_ml, standard_mg: d.standard_mg, form: d.form }));
+    const valgbare = (st?.doser || []).map((d) => ({ id: d.legemiddel_id, navn: d.navn, mg_per_ml: d.mg_per_ml, standard_mg: d.standard_mg, form: d.form, uten_dose: d.uten_dose }));
     if (rad?.legemiddel_id && !doseinfo[rad.legemiddel_id]) {
       const l = data.legemidler.find((x) => x.id === rad.legemiddel_id);
-      if (l) valgbare.push({ id: l.id, navn: l.navn, mg_per_ml: l.mg_per_ml, form: l.form });
+      if (l) valgbare.push({ id: l.id, navn: l.navn, mg_per_ml: l.mg_per_ml, form: l.form, uten_dose: !!l.uten_dose });
     }
     function velgLm(id) {
       s.med.lid = id;
@@ -448,6 +449,7 @@
         el("button", { type: "button", class: `chip ${s.med.lid === l.id ? "valgt" : ""}`, onclick: () => { velgLm(l.id); tegn(); } }, l.navn)))];
       const l = valgbare.find((x) => x.id === s.med.lid);
       if (!l) return ut;
+      if (l.uten_dose) { ut.push(el("p", { class: "forklaring" }, "Registreres uten mengde.")); return ut; }
       const mgFelt = el("input", { type: "text", inputmode: "decimal", value: tall(s.med.enhet === "ml" ? s.med.ml : s.med.mg),
         oninput: (e) => {
           const v = lesTall(e.target.value);
@@ -521,7 +523,8 @@
       if (s.tidModus === "egen") body.tid = s.tid.toISOString();
       if (s.temp.paa) { body.temp = s.temp.verdi; body.temp_metode = s.temp.metode; } else if (endre) body.temp = null;
       if (s.med.paa && s.med.lid) {
-        if (s.med.mg == null) { visToast("Skriv inn dose"); return; }
+        const valgtLm = valgbare.find((x) => x.id === s.med.lid);
+        if (s.med.mg == null && !valgtLm?.uten_dose) { visToast("Skriv inn dose"); return; }
         body.legemiddel_id = s.med.lid;
         if (s.med.enhet === "ml" && s.med.ml != null) body.dose_ml = s.med.ml; else body.dose_mg = s.med.mg;
       } else if (endre) body.legemiddel_id = null;
@@ -887,7 +890,8 @@
       const paa = !!bl?.aktiv;
       const under = [l.virkestoff.toLowerCase() !== l.navn.toLowerCase() ? l.virkestoff : null, l.mg_per_ml ? `${tall(l.mg_per_ml)} mg/ml` : null,
         bl?.standard_mg ? `${tall(bl.standard_mg)} mg` : null, bl?.min_intervall_t ? `hver ${tall(bl.min_intervall_t)}. t` : null,
-        bl?.maks_dogn_mg ? `maks ${tall(bl.maks_dogn_mg)} mg/døgn` : null, bl?.kur_doser_dag ? `kur ${bl.kur_doser_dag}×/dag` : null].filter(Boolean).join(" · ");
+        bl?.maks_dogn_mg ? `maks ${tall(bl.maks_dogn_mg)} mg/døgn` : null, bl?.kur_doser_dag ? `kur ${bl.kur_doser_dag}×/dag` : null,
+        l.uten_dose ? "uten dose" : null, l.rutine ? "daglig rutine" : null].filter(Boolean).join(" · ");
       const bryter = el("button", { class: `bryter ${paa ? "paa" : ""}`, "aria-label": paa ? "Slå av" : "Slå på", onclick: async (e) => {
         e.stopPropagation();
         if (!instBarn) return;
@@ -1005,6 +1009,10 @@
     const maks = el("input", { type: "text", inputmode: "decimal", value: tall(bl?.maks_dogn_mg) });
     const kurN = el("input", { type: "text", inputmode: "numeric", value: bl?.kur_doser_dag || "" });
     const kurTil = el("input", { type: "date", value: bl?.kur_til || "" });
+    let utenDose = !!l?.uten_dose, rutine = !!l?.rutine;
+    const valgRad = (tekst, forkl, verdi, sett) => el("div", { class: "liste-rad" },
+      el("span", { class: "rad-tekst" }, el("div", { class: "rad-tittel" }, tekst), el("div", { class: "rad-under" }, forkl)),
+      el("button", { class: `bryter ${verdi ? "paa" : ""}`, onclick: (e) => { sett(!e.currentTarget.classList.contains("paa")); e.currentTarget.classList.toggle("paa"); } }));
     const styrkeFelt = el("label", { class: "felt" }, el("span", {}, "Styrke"), el("div", { class: "felt-wrap" }, styrke, el("span", { class: "enhet" }, "mg/ml")));
     styrkeFelt.hidden = form !== "mikstur";
     const formSeg = el("div", { class: "segment" }, inn.former.map((f) => el("button", { class: form === f ? "valgt" : "",
@@ -1019,6 +1027,8 @@
         el("p", { class: "forklaring" }, "Døgndosen summeres per virkestoff – så mikstur og stikkpiller med paracetamol telles sammen."),
         el("div", { class: "felt" }, el("span", {}, "Form"), formSeg),
         styrkeFelt,
+        valgRad("Uten dose", "F.eks. neseskylling, nesespray eller krem – registreres bare som «gjort».", utenDose, (v) => { utenDose = v; }),
+        valgRad("Daglig rutine", "Teller ikke som sykdom og lager ingen sykdomsperiode.", rutine, (v) => { rutine = v; }),
         b ? el("div", { class: "ark-etikett" }, `For ${b.navn}`) : null,
         b ? el("div", { class: "liste-rad" }, el("span", { class: "rad-tekst" }, el("div", { class: "rad-tittel" }, "Kan velges ved registrering")), bryter) : null,
         b ? el("div", { class: "felt-rad" }, mgFelt("Vanlig dose", std, "mg"), mgFelt("Minste intervall", intervall, "timer")) : null,
@@ -1033,7 +1043,7 @@
         } }, "Fjern"),
         el("button", { class: "knapp", style: "--aksent:var(--temp)", onclick: async () => {
           try {
-            const body = { navn: navn.value, virkestoff: virkestoff.value, form, mg_per_ml: form === "mikstur" ? styrke.value : null };
+            const body = { navn: navn.value, virkestoff: virkestoff.value, form, mg_per_ml: form === "mikstur" ? styrke.value : null, uten_dose: utenDose, rutine };
             const { legemiddel } = await api(ny ? "api/legemidler" : `api/legemidler/${l.id}`, { method: ny ? "POST" : "PATCH", body });
             if (b) {
               await api(`api/barn/${b.id}/legemidler/${legemiddel.id}`, { method: "PUT", body: {

@@ -79,7 +79,8 @@ def lag_barneside(sb: Stjerneboka, bildemappe: Path) -> web.Application:
     @fanget
     async def registrer(req):
         d = await req.json()
-        res = sb.registrer(int(d["barn_id"]), int(d["oppgave_id"]), kilde="skjerm", av="Veggskjermen")
+        res = sb.registrer(int(d["barn_id"]), int(d["oppgave_id"]), kilde="skjerm", av="Veggskjermen",
+                           temperatur=d.get("temperatur"))
         return web.json_response({**res, "status": sb.barnevisning()})
 
     @routes.post("/api/angre")

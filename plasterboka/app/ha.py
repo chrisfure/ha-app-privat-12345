@@ -183,14 +183,24 @@ class HAKobling:
         """Registrering fra en automasjon, knapp eller Assist.
 
         Felt: barn (navn), temperatur, legemiddel (navn), dose_mg/dose_ml (standarddose hvis utelatt),
-        symptomer (liste), notat, minutter_siden, av.
+        symptomer (liste), notat, minutter_siden, av, ref (valgfri nøkkel fra avsender).
+        Med handling: slett og ref fjernes det som tidligere ble registrert med samme ref.
         """
         try:
+            if ev.get("handling") == "slett":
+                if ev.get("ref"):
+                    n = self.pb.slett_ref(str(ev["ref"]))
+                    log.info("Fjernet %s registrering(er) med ref %s", n, ev["ref"])
+                return
+            if ev.get("ref") and self.pb.db.med_ref(str(ev["ref"])):
+                log.info("Registrering med ref %s finnes allerede", ev["ref"])
+                return
             navn = str(ev.get("barn") or "").strip().lower()
             barn = next((b for b in self.pb.db.barn() if b["navn"].lower() == navn), None)
             if not barn:
                 raise Feil(f"Ukjent barn: {ev.get('barn')}")
-            d = {"barn_id": barn["id"], "minutter_siden": ev.get("minutter_siden"), "bekreftet": True}
+            d = {"barn_id": barn["id"], "minutter_siden": ev.get("minutter_siden"), "bekreftet": True,
+                 "kilde_ref": ev.get("ref")}
             if ev.get("temperatur") not in (None, ""):
                 d["temp"] = ev["temperatur"]
                 d["temp_metode"] = ev.get("metode")

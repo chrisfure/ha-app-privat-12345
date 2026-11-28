@@ -154,6 +154,7 @@
       o.maks_per_dag ? el("span", { class: "merke" }, `Maks ${o.maks_per_dag}/dag`) : null,
       o.godkjenning ? el("span", { class: "merke" }, "Godkjennes") : null,
       o.penger ? el("span", { class: "merke gul" }, "💰 Ukepenger") : null,
+      o.plasterboka ? el("span", { class: "merke" }, "🩹 Plasterboka") : null,
       !o.aktiv ? el("span", { class: "merke" }, "Av") : null,
     ];
   }
@@ -266,6 +267,25 @@
     const maksRad = el("label", { class: "felt" }, "Maks antall ganger per dag (0 = ingen grense)", maks);
     const godkjenning = el("input", { type: "checkbox", checked: !!s.godkjenning });
     const aktiv = el("input", { type: "checkbox", checked: !!s.aktiv });
+    let pb = {};
+    try { pb = s.plasterboka ? JSON.parse(s.plasterboka) : {}; } catch (_) { pb = {}; }
+    const pbHva = el("select", {}, [["", "Nei"], ["legemiddel", "Ja – som legemiddel / behandling"], ["temperatur", "Ja – som temperaturmåling"], ["notat", "Ja – som notat"]]
+      .map(([k, v]) => el("option", { value: k, selected: k === (pb.hva || "") }, v)));
+    const pbLm = el("input", { value: pb.legemiddel || "", maxlength: 40, placeholder: "F.eks. Neseskylling", list: "pb-forslag" });
+    const pbNotat = el("input", { value: pb.notat || "", maxlength: 200, placeholder: "Valgfritt" });
+    const pbLmRad = el("label", { class: "felt" }, "Navn på legemiddelet – akkurat som det heter i Plasterboka", pbLm,
+      el("datalist", { id: "pb-forslag" }, ["Neseskylling", "Neseolje"].map((x) => el("option", { value: x }))));
+    const pbNotatRad = el("label", { class: "felt" }, "Notat i Plasterboka", pbNotat);
+    const pbHint = el("p", { class: "hint" });
+    const pbVis = () => {
+      const v = pbHva.value;
+      pbLmRad.hidden = v !== "legemiddel"; pbNotatRad.hidden = !v;
+      pbHint.textContent = !v ? "" : v === "legemiddel"
+        ? "Føres på riktig barn når stjernen er godkjent, og fjernes igjen hvis den angres. Legemiddelet må finnes i Plasterboka. For neseskylling, neseolje o.l.: slå på «Uten dose» og «Daglig rutine» der, så teller det ikke som sykdom. Ekte medisin bør ha «En voksen må godkjenne»."
+        : v === "temperatur" ? "Barnet får opp en stor temperaturvelger når det trykker på oppgaven, og temperaturen føres i Plasterboka. Via NFC-kort føres bare et notat."
+        : "Føres som et notat på riktig barn i Plasterboka.";
+    };
+    pbHva.onchange = pbVis; pbVis();
     const barnValg = el("div", { class: "valg" }, D.barn.map((b) => {
       const c = el("input", { type: "checkbox", checked: s.barn.includes(b.id) });
       c.onchange = () => { s.barn = c.checked ? [...s.barn, b.id] : s.barn.filter((x) => x !== b.id); };
@@ -285,6 +305,7 @@
       el("div", { class: "valg" }, el("label", {}, godkjenning, "En voksen må godkjenne")),
       pengerRad,
       el("label", { class: "felt" }, "Rosen i stemmen: «Bra jobba! Du har …»", ros),
+      el("label", { class: "felt" }, "🩹 Før i Plasterboka", pbHva), pbLmRad, pbNotatRad, pbHint,
       el("div", { class: "felt" }, el("b", { class: "hint" }, "Hvem har oppgaven"), barnValg),
       el("div", { class: "valg" }, el("label", {}, aktiv, "Aktiv")),
     ], [
@@ -295,7 +316,8 @@
       el("button", { class: "knapp primar", type: "button", onclick: async () => {
         const data = { navn: navn.value, bilde: s.bilde, type: s.type, poeng: s.poeng, nar: s.nar, sperre: sperre.value,
           intervall_min: +intervall.value || 30, maks_per_dag: +maks.value || 0, godkjenning: godkjenning.checked, penger: s.type === "rutine" ? false : pengerBoks.checked,
-          ros: ros.value, aktiv: aktiv.checked, barn: s.barn };
+          ros: ros.value, aktiv: aktiv.checked, barn: s.barn,
+          plasterboka: pbHva.value ? { hva: pbHva.value, legemiddel: pbLm.value, notat: pbNotat.value } : {} };
         if (await gjor(() => ny ? api("POST", "api/oppgaver", data) : api("PATCH", `api/oppgaver/${o.id}`, data), "Lagret")) lukk();
       } }, "Lagre"),
     ]);

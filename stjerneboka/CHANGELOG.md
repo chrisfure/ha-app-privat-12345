@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 0.3.0
+
+- Kobling til Plasterboka: oppgaver kan føres som legemiddel/behandling, temperatur eller notat på riktig barn når stjernen er godkjent – og fjernes igjen ved angre.
+- Temperaturvelger på barnesiden for «Måle temperatur».
+- Nye tegninger og forslag: «Neseolje», «Ta medisin» og «Måle temperatur». «Neseskylling» føres i Plasterboka som standard.
+
 ## 0.2.4
 
 - Feiringslys: valgte lys går gjennom regnbuens farger når en stjerne godkjennes, med variasjon i mønster og rekkefølge, og settes tilbake etterpå. Svakere i stille tid.

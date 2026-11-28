@@ -212,6 +212,9 @@ class Plasterboka:
             ny["mg_per_ml"] = _tall(d["mg_per_ml"], "styrke", 0.01, 1000)
         if "arkivert" in d:
             ny["arkivert"] = 1 if d["arkivert"] else 0
+        for k in ("uten_dose", "rutine"):
+            if k in d:
+                ny[k] = 1 if d[k] else 0
         lm = self.db.lagre_legemiddel(ny, lid)
         self._endret("legemidler", lm)
         return lm
@@ -293,7 +296,7 @@ class Plasterboka:
                 mg = _tall(d.get("dose_mg"), "dose", 0.1, 10000)
                 if ml is not None and lm.get("mg_per_ml"):
                     mg = round(ml * lm["mg_per_ml"], 2)
-                if mg is None:
+                if mg is None and not lm.get("uten_dose"):
                     raise Feil("Skriv inn dose")
                 ny["dose_mg"], ny["dose_ml"] = mg, ml
         if "symptomer" in d:
@@ -343,11 +346,13 @@ class Plasterboka:
         r = self._rens_registrering(d)
         if not self._har_innhold(r):
             raise Feil("Registrer temperatur, medisin, symptomer eller et notat")
-        if r.get("legemiddel_id") and not d.get("bekreftet"):
+        if r.get("legemiddel_id") and r.get("dose_mg") and not d.get("bekreftet"):
             adv = self.kontroller_dose(r["barn_id"], r["legemiddel_id"], r["dose_mg"], fra_iso(r["tid"]))
             if adv:
                 raise Advarsel(adv)
         r.update(kilde=kilde, av=av, status="ok")
+        if d.get("kilde_ref"):
+            r["kilde_ref"] = str(d["kilde_ref"])[:80]
         reg = self.db.ny_registrering(r)
         self.regn_episoder(reg["barn_id"])
         reg = self.db.registrering(reg["id"])
@@ -385,6 +390,17 @@ class Plasterboka:
         self._endret("slettet", None)
         return gammel
 
+    def slett_ref(self, ref: str) -> int:
+        """Fjern registreringer som en annen app (f.eks. Stjerneboka) har laget, når den angrer."""
+        regs = self.db.med_ref(ref)
+        if not regs:
+            return 0
+        self.db.slett_registreringer([r["id"] for r in regs])
+        for bid in {r["barn_id"] for r in regs if r["barn_id"]}:
+            self.regn_episoder(bid)
+        self._endret("slettet", None)
+        return len(regs)
+
     def gjenopprett(self, r: dict) -> dict:
         """Angre en sletting."""
         felt = {k: r.get(k) for k in ("barn_id", "tid", "temp", "temp_metode", "legemiddel_id", "dose_mg",
@@ -397,6 +413,12 @@ class Plasterboka:
         return reg
 
     # ------------------------------------------------------------ episoder
+    @staticmethod
+    def _er_rutine(r: dict, lm: dict[int, dict]) -> bool:
+        """Kun et rutine-legemiddel (uten temperatur/symptomer) – ikke tegn på sykdom."""
+        return bool(r.get("legemiddel_id") and lm.get(r["legemiddel_id"], {}).get("rutine")
+                    and r.get("temp") is None and not r.get("symptomer"))
+
     def regn_episoder(self, barn_id: int) -> None:
         """Grupper barnets registreringer i sykdomsepisoder.
 
@@ -404,7 +426,13 @@ class Plasterboka:
         eller når forrige episode er avsluttet med «Frisk igjen». Navn og notater på
         eksisterende episoder beholdes.
         """
-        regs = self.db.registreringer(barn_id=barn_id)
+        alle = self.db.registreringer(barn_id=barn_id)
+        lm = self._lm_navn()
+        rutiner = [r["id"] for r in alle if self._er_rutine(r, lm) and r["episode_id"] is not None]
+        if rutiner:   # daglige rutiner (f.eks. neseskylling) hører ikke til en sykdomsepisode
+            self.db.con.execute(f"UPDATE registreringer SET episode_id = NULL WHERE id IN ({', '.join('?' * len(rutiner))})",
+                                tuple(rutiner))
+        regs = [r for r in alle if not self._er_rutine(r, lm)]
         gamle = {e["id"]: e for e in self.db.episoder(barn_id)}
         pause = timedelta(hours=self.inn["episode_pause_t"])
         grupper: list[list[dict]] = []
@@ -489,10 +517,13 @@ class Plasterboka:
             deler.append(f"{_fmt(r['temp'])} °C")
         if r.get("legemiddel_id"):
             l = lm.get(r["legemiddel_id"], {})
-            dose = f"{_fmt(r['dose_mg'])} mg"
-            if r.get("dose_ml"):
-                dose = f"{_fmt(r['dose_ml'])} ml ({dose})"
-            deler.append(f"{l.get('navn', 'Legemiddel')} {dose}")
+            if r.get("dose_mg") is None:
+                deler.append(l.get("navn", "Legemiddel"))
+            else:
+                dose = f"{_fmt(r['dose_mg'])} mg"
+                if r.get("dose_ml"):
+                    dose = f"{_fmt(r['dose_ml'])} ml ({dose})"
+                deler.append(f"{l.get('navn', 'Legemiddel')} {dose}")
         if r.get("symptomer"):
             deler.append(", ".join(r["symptomer"]))
         tittel = " · ".join(deler) or "Notat"
@@ -502,6 +533,7 @@ class Plasterboka:
             "kl": self.kl(r["tid"]),
             "feber": r.get("temp") is not None and r["temp"] >= self.inn["feber_grense"],
             "legemiddel": lm.get(r.get("legemiddel_id") or -1, {}).get("navn"),
+            "rutine": self._er_rutine(r, lm),
             "metode_navn": METODE_NAVN.get(r.get("temp_metode") or "", ""),
         }
 
@@ -516,11 +548,11 @@ class Plasterboka:
             if not bl["aktiv"] or bl["arkivert"]:
                 continue
             samme = {l["id"] for l in lm.values() if l["virkestoff"].lower() == bl["virkestoff"].lower()}
-            doser = [r for r in regs if r["legemiddel_id"] in samme and r["dose_mg"]]
+            doser = [r for r in regs if r["legemiddel_id"] in samme and (r["dose_mg"] or bl.get("uten_dose"))]
             egne = [r for r in doser if r["legemiddel_id"] == bl["legemiddel_id"]]
             siste = doser[-1] if doser else None
-            sum24 = sum(r["dose_mg"] for r in doser if fra_iso(r["tid"]) > t - timedelta(hours=24))
-            idag = sum(r["dose_mg"] for r in doser if fra_iso(r["tid"]) >= i_dag)
+            sum24 = sum(r["dose_mg"] or 0 for r in doser if fra_iso(r["tid"]) > t - timedelta(hours=24))
+            idag = sum(r["dose_mg"] or 0 for r in doser if fra_iso(r["tid"]) >= i_dag)
             antall_idag = sum(1 for r in egne if fra_iso(r["tid"]) >= i_dag)
             neste = None
             if siste and bl["min_intervall_t"]:
@@ -536,6 +568,7 @@ class Plasterboka:
             ut.append({
                 "legemiddel_id": bl["legemiddel_id"], "navn": bl["navn"], "virkestoff": bl["virkestoff"],
                 "form": bl["form"], "mg_per_ml": bl["mg_per_ml"], "standard_mg": bl["standard_mg"],
+                "uten_dose": bool(bl.get("uten_dose")), "rutine": bool(bl.get("rutine")), "antall_i_dag": antall_idag,
                 "min_intervall_t": bl["min_intervall_t"], "maks_dogn_mg": bl["maks_dogn_mg"],
                 "siste": {"tid": siste["tid"], "mg": siste["dose_mg"], "kl": self.kl(siste["tid"]),
                           "legemiddel": lm.get(siste["legemiddel_id"], {}).get("navn")} if siste else None,

@@ -42,6 +42,11 @@ Døgndosen regnes **rullerende siste 24 timer**. Kortet viser også hvor mye som
 
 Doser og grenser legger dere inn selv etter pakningsvedlegg eller resept. Appen regner ikke ut doser. Et varsel stopper ikke registreringen – du kan velge «Lagre likevel».
 
+To valg per legemiddel passer for faste behandlinger som neseskylling, neseolje eller krem:
+
+- **Uten dose** – registreres bare som «gjort», uten mengde. Knappen på kortet heter «Gjort» og viser hvor mange ganger det er gjort i dag.
+- **Daglig rutine** – teller ikke som sykdom. Slike registreringer lager ingen sykdomsperiode og gjør ikke barnet «syk», men vises i loggen. Kommer det feber eller symptomer i tillegg, blir det en vanlig sykdomsperiode som før.
+
 ## Sykdomsepisoder
 
 Registreringer grupperes automatisk: går det mer enn 72 timer uten registrering, starter en ny episode (kan endres i innstillingene). Et barn regnes som **sykt** så lenge siste registrering er mindre enn 48 timer gammel, eller til du trykker **Frisk igjen**.
@@ -107,9 +112,12 @@ Appen lytter på hendelsen `plasterboka_registrer`:
     symptomer: [Hoste]            # valgfritt
     notat: Sover urolig           # valgfritt
     minutter_siden: 10            # valgfritt
+    ref: min-nokkel-123           # valgfritt – samme ref registreres bare én gang
 ```
 
 Registreringer fra Home Assistant lagres uten spørsmål om intervall og maks døgndose.
+
+Med `handling: slett` og `ref` fjernes det som tidligere ble registrert med samme `ref`. Stjerneboka bruker dette: oppgaver der «Før i Plasterboka» er slått på, føres på riktig barn når stjernen er godkjent, og fjernes igjen hvis stjernen angres. Barnets navn må være likt i begge appene.
 
 ## Eksport
 

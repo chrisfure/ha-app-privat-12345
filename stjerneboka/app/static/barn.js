@@ -108,15 +108,46 @@
     toastTimer = setTimeout(() => { $("toast").hidden = true; }, angreId ? 9000 : 4500);
   }
 
+  /** Stor, enkel temperaturvelger for barn: − / + i tideler. Gir tallet, eller null ved avbryt. */
+  function velgTemperatur(barn, o) {
+    return new Promise((ferdig) => {
+      let verdi = 37.0;
+      const tall = el("div", { class: "temp-tall" });
+      const vis = () => {
+        tall.textContent = `${verdi.toFixed(1).replace(".", ",")} °C`;
+        tall.classList.toggle("feber", verdi >= 38);
+      };
+      const endre = (d) => { verdi = Math.round(Math.min(43, Math.max(34, verdi + d)) * 10) / 10; vis(); };
+      const lukk = (v) => { boks.remove(); ferdig(v); };
+      const knapp = (tekst, d, kl) => el("button", { class: `temp-knapp ${kl || ""}`, onclick: () => endre(d) }, tekst);
+      const boks = el("div", { class: `temp-velger farge-${barn.farge}` },
+        el("div", { class: "temp-kort" },
+          el("div", { class: "temp-tittel" }, `${barn.navn}: ${o.navn}`),
+          el("div", { class: "temp-hint" }, "Hva viste termometeret?"),
+          el("div", { class: "temp-rad" }, knapp("−", -0.1), tall, knapp("+", 0.1)),
+          el("div", { class: "temp-rad smaa" }, knapp("−1", -1, "liten"), knapp("+1", 1, "liten")),
+          el("div", { class: "temp-rad" },
+            el("button", { class: "temp-avbryt", onclick: () => lukk(null) }, "Avbryt"),
+            el("button", { class: "temp-ok", onclick: () => lukk(verdi) }, "Ferdig ⭐"))));
+      vis();
+      document.body.append(boks);
+    });
+  }
+
   async function trykk(barn, o) {
     if (opptatt) return;
     if (o.ferdig || o.venter) {
       toast(o.venter ? "En voksen skal sjekke denne snart ⏳" : `${o.navn} er allerede ferdig ⭐`, o.angre_id);
       return;
     }
+    let temperatur = null;
+    if (o.spor_temperatur) {
+      temperatur = await velgTemperatur(barn, o);
+      if (temperatur == null) return;
+    }
     opptatt = true;
     try {
-      const res = await api("api/registrer", { barn_id: barn.id, oppgave_id: o.id });
+      const res = await api("api/registrer", { barn_id: barn.id, oppgave_id: o.id, temperatur });
       status = res.status;
       // Vis feiringen med en gang (og ikke en gang til når den dukker opp i statusen)
       const r = res.registrering;

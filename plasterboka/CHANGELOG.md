@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 0.2.0
+
+- Nye valg per legemiddel: «Uten dose» (neseskylling, neseolje, krem o.l. – registreres bare som «gjort») og «Daglig rutine» (teller ikke som sykdom og lager ingen sykdomsperiode).
+- Registrering fra Home Assistant kan ha en `ref`, og kan fjernes igjen med `handling: slett`. Brukes av Stjerneboka.
+
 ## 0.1.1
 
 - Retting: appen fant ikke tilgangsnøkkelen til Home Assistant, så sensorer, hendelser og kalenderimport virket ikke.

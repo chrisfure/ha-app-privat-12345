@@ -107,8 +107,16 @@ class Database:
         self.con.execute("PRAGMA journal_mode=WAL")
         self.con.execute("PRAGMA foreign_keys=ON")
         self.con.executescript(SKJEMA)
-        self.con.execute("PRAGMA user_version = 1")
+        self._migrer()
+        self.con.execute("PRAGMA user_version = 2")
         self.con.commit()
+
+    def _migrer(self) -> None:
+        kol = {r[1] for r in self.con.execute("PRAGMA table_info(legemidler)")}
+        if "uten_dose" not in kol:   # neseskylling, krem o.l. – registreres uten mengde
+            self.con.execute("ALTER TABLE legemidler ADD COLUMN uten_dose INTEGER NOT NULL DEFAULT 0")
+        if "rutine" not in kol:      # daglig rutine – teller ikke som sykdom
+            self.con.execute("ALTER TABLE legemidler ADD COLUMN rutine INTEGER NOT NULL DEFAULT 0")
 
     def _alle(self, sql: str, p: tuple = ()) -> list[dict]:
         return [dict(r) for r in self.con.execute(sql, p).fetchall()]
@@ -157,7 +165,7 @@ class Database:
         return self._en("SELECT * FROM legemidler WHERE lower(navn) = lower(?)", (navn.strip(),))
 
     def lagre_legemiddel(self, d: dict, lid: int | None = None) -> dict:
-        felt = ("navn", "virkestoff", "form", "mg_per_ml", "arkivert")
+        felt = ("navn", "virkestoff", "form", "mg_per_ml", "arkivert", "uten_dose", "rutine")
         verdier = {k: d[k] for k in felt if k in d}
         if lid is None:
             cur = self.con.execute(
@@ -179,7 +187,7 @@ class Database:
 
     # ---- legemidler per barn -------------------------------------------
     def barn_legemidler(self, bid: int | None = None) -> list[dict]:
-        sql = ("SELECT bl.*, l.navn, l.virkestoff, l.form, l.mg_per_ml, l.arkivert FROM barn_legemiddel bl "
+        sql = ("SELECT bl.*, l.navn, l.virkestoff, l.form, l.mg_per_ml, l.arkivert, l.uten_dose, l.rutine FROM barn_legemiddel bl "
                "JOIN legemidler l ON l.id = bl.legemiddel_id")
         if bid is None:
             return self._alle(sql + " ORDER BY l.navn COLLATE NOCASE")
@@ -247,6 +255,9 @@ class Database:
         cur = self.con.execute("DELETE FROM registreringer WHERE id = ?", (rid,))
         self.con.commit()
         return cur.rowcount > 0
+
+    def med_ref(self, ref: str) -> list[dict]:
+        return [self._reg(r) for r in self._alle("SELECT * FROM registreringer WHERE kilde_ref = ? ORDER BY id", (ref,))]
 
     def slett_registreringer(self, ider: list[int]) -> int:
         if not ider:

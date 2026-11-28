@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS innstillinger (
 """
 
 OPPGAVE_FELT = ("navn", "bilde", "type", "poeng", "godkjenning", "penger", "nar", "sperre",
-                "intervall_min", "maks_per_dag", "ros", "aktiv", "rekkefolge")
+                "intervall_min", "maks_per_dag", "ros", "aktiv", "rekkefolge", "plasterboka")
 BARN_FELT = ("navn", "farge", "emoji", "aktiv", "rekkefolge")
 
 
@@ -122,7 +122,7 @@ class Database:
         self.con.execute("PRAGMA foreign_keys=ON")
         self.con.executescript(SKJEMA)
         self._migrer()
-        self.con.execute("PRAGMA user_version = 2")
+        self.con.execute("PRAGMA user_version = 3")
         self.con.commit()
 
     def _migrer(self) -> None:
@@ -133,6 +133,10 @@ class Database:
                 self.con.execute(f"ALTER TABLE kort ADD COLUMN {kol} TEXT")
         if "maks_per_dag" not in kolonner("oppgaver"):
             self.con.execute("ALTER TABLE oppgaver ADD COLUMN maks_per_dag INTEGER NOT NULL DEFAULT 0")
+        if "plasterboka" not in kolonner("oppgaver"):   # JSON: hva som skal føres i Plasterboka
+            self.con.execute("ALTER TABLE oppgaver ADD COLUMN plasterboka TEXT NOT NULL DEFAULT ''")
+        if "ekstra" not in kolonner("registreringer"):   # JSON, f.eks. {"temperatur": 37.8}
+            self.con.execute("ALTER TABLE registreringer ADD COLUMN ekstra TEXT")
         if "leser_id" not in kolonner("ukjente_kort"):
             self.con.execute("ALTER TABLE ukjente_kort ADD COLUMN leser_id TEXT")
 
@@ -285,7 +289,8 @@ class Database:
 
     # ---- registreringer -------------------------------------------------
     def ny_registrering(self, d: dict) -> dict:
-        felt = ("barn_id", "oppgave_id", "oppgave_navn", "tid", "status", "poeng", "penger", "type", "kilde", "av")
+        felt = ("barn_id", "oppgave_id", "oppgave_navn", "tid", "status", "poeng", "penger", "type", "kilde", "av",
+                "ekstra")
         verdier = {k: d.get(k) for k in felt}
         cur = self.con.execute(f"INSERT INTO registreringer ({', '.join(felt)}) VALUES ({', '.join('?' * len(felt))})",
                                tuple(verdier.values()))

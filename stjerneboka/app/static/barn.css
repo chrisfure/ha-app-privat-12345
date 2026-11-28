@@ -127,3 +127,17 @@ body { overflow-x: hidden; }
   .flis .navn { font-size: 17px; }
   .flis .bilde .emoji { font-size: 64px; }
 }
+
+/* Temperaturvelger */
+.temp-velger { position: fixed; inset: 0; z-index: 20; background: rgba(10, 10, 18, .82); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.temp-kort { background: var(--flis); color: #3a2e5c; border: 6px solid var(--b); border-radius: 34px; padding: 24px 22px; width: min(640px, 100%); text-align: center; }
+.temp-tittel { font-size: 34px; font-weight: 900; }
+.temp-hint { font-size: 22px; font-weight: 800; color: #7a6f99; margin: 4px 0 14px; }
+.temp-rad { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 12px 0; }
+.temp-tall { font-size: 76px; font-weight: 900; min-width: 300px; font-variant-numeric: tabular-nums; }
+.temp-tall.feber { color: #e5484d; }
+.temp-knapp { width: 104px; height: 104px; border-radius: 50%; border: 0; background: var(--b); color: #fff; font: 900 60px var(--font); line-height: 1; }
+.temp-knapp.liten { width: 120px; height: 64px; border-radius: 22px; font-size: 30px; opacity: .85; }
+.temp-ok, .temp-avbryt { border: 0; border-radius: 24px; font: 900 32px var(--font); padding: 18px 30px; }
+.temp-ok { background: var(--stjerne); color: #3a2e5c; flex: 1; }
+.temp-avbryt { background: #e9e4f3; color: #6b6188; }

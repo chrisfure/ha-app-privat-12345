@@ -185,3 +185,29 @@ def test_maks_per_dag_fri(sb):
         sb.registrer(sb.a, o, t=kl(6, 10, m))
     with pytest.raises(Sperret):
         sb.registrer(sb.a, o, t=kl(6, 10, 5))
+
+
+def test_plasterboka_legemiddel_sendes_bare_nar_godkjent(sb):
+    a = sb.db.barn()[0]["id"]
+    o = sb.lagre_oppgave({"navn": "Neseolje", "godkjenning": 1, "sperre": "fri", "barn": [a],
+                          "plasterboka": {"hva": "legemiddel", "legemiddel": "Neseolje"}})
+    r = sb.registrer(a, o["id"])["registrering"]
+    assert sb.plasterboka_hendelse(r) is None          # venter på voksen
+    r = sb.godkjenn(r["id"])
+    ev = sb.plasterboka_hendelse(r)
+    assert ev == {"barn": "Ola", "ref": f"stjerneboka:{r['id']}", "av": "Stjerneboka", "legemiddel": "Neseolje"}
+
+
+def test_plasterboka_temperatur_og_validering(sb):
+    a = sb.db.barn()[0]["id"]
+    o = sb.lagre_oppgave({"navn": "Måle temperatur", "sperre": "fri", "barn": [a], "plasterboka": {"hva": "temperatur"}})
+    assert any(k["spor_temperatur"] for k in sb.barnevisning()["barn"][0]["rutiner"])
+    r = sb.registrer(a, o["id"], temperatur="38,4")["registrering"]
+    assert sb.plasterboka_hendelse(r)["temperatur"] == 38.4
+    r2 = sb.registrer(a, o["id"])["registrering"]
+    assert "notat" in sb.plasterboka_hendelse(r2)
+    with pytest.raises(Feil):
+        sb.registrer(a, o["id"], temperatur=50)
+    with pytest.raises(Feil):
+        sb.lagre_oppgave({"navn": "X", "plasterboka": {"hva": "legemiddel", "legemiddel": ""}})
+    assert sb.plasterboka_hendelse(sb.registrer(a, sb.tann)["registrering"]) is None

@@ -202,6 +202,8 @@ class HAKobling:
                 pass
 
     async def _behandle(self, hva: str, d: dict) -> None:
+        if hva in ("registrert", "godkjent", "admin", "angret"):
+            await self._plasterboka(hva, d.get("registrering") or {})
         if hva in ("registrert", "godkjent", "avvist", "sperret"):
             r = d.get("registrering") or {}
             await self._fyr("stjerneboka_hendelse", {
@@ -250,6 +252,21 @@ class HAKobling:
             r = d["registrering"]
             if r.get("status") == "venter":
                 await self._fjern_varsel(r["id"])
+
+    async def _plasterboka(self, hva: str, r: dict) -> None:
+        """Før godkjente stjerner fra koblede oppgaver i Plasterboka, og fjern dem igjen ved angre."""
+        try:
+            if hva == "angret":
+                if r.get("status") == "godkjent" and r.get("oppgave_id") and \
+                        self.sb.plasterboka_valg(self.sb.db.en_oppgave(r["oppgave_id"])).get("hva"):
+                    await self._fyr("plasterboka_registrer", {"handling": "slett", "ref": f"stjerneboka:{r['id']}"})
+                return
+            ev = self.sb.plasterboka_hendelse(r)
+            if ev:
+                await self._fyr("plasterboka_registrer", ev)
+                log.info("Sendt til Plasterboka: %s – %s", ev["barn"], ev.get("legemiddel") or ev.get("notat") or "temperatur")
+        except Exception as e:  # noqa: BLE001
+            log.warning("Kunne ikke sende til Plasterboka: %s", e)
 
     async def _fyr(self, hendelse: str, data: dict) -> None:
         if not self.aktiv:
