@@ -569,16 +569,18 @@ class Stjerneboka:
         fra = til_iso(t - timedelta(seconds=sekunder))
         ut = []
         navn = {b["id"]: b for b in self.db.barn()}
+        bilder = {o["id"]: o["bilde"] for o in self.db.oppgaver()}
         for r in self.db.registreringer(fra=til_iso(t - timedelta(hours=12)), grense=50):
             b = navn.get(r["barn_id"])
             if not b:
                 continue
+            bilde = bilder.get(r["oppgave_id"], "emoji:⭐")
             if r["status"] == "godkjent" and r["behandlet_tid"] and r["behandlet_tid"] >= fra:
                 ut.append({"nokkel": f"{r['id']}-g", "barn": b["navn"], "farge": b["farge"],
-                           "tekst": r["oppgave_navn"], "poeng": r["poeng"], "art": "godkjent"})
+                           "tekst": r["oppgave_navn"], "poeng": r["poeng"], "art": "godkjent", "bilde": bilde})
             elif r["tid"] >= fra and r["status"] in ("godkjent", "venter"):
                 ut.append({"nokkel": f"{r['id']}-{r['status'][0]}", "barn": b["navn"], "farge": b["farge"],
-                           "tekst": r["oppgave_navn"], "poeng": r["poeng"],
+                           "tekst": r["oppgave_navn"], "poeng": r["poeng"], "bilde": bilde,
                            "art": "stjerne" if r["status"] == "godkjent" else "venter"})
         return ut
 

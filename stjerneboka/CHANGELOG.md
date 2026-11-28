@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.2.3
+
+- Ny feiring: «Godt jobba!» med tegningen av oppgaven i stort format, en stor stjerne som stemples på, og en tilfeldig animasjon oppå – konfetti, stjerneregn, fyrverkeri, raketter, ballonger eller glitterspiral.
+
 ## 0.2.2
 
 - Ny tegning og nytt forslag: «Rydde leker».

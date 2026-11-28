@@ -19,7 +19,16 @@
   </main>
 
   <div class="feiring" id="feiring" hidden>
-    <div class="feiring-himmel" id="feiring-himmel"></div>
+    <div class="feiring-topp">
+      <div class="feiring-linje1" id="feiring-linje1"></div>
+      <div class="feiring-linje2" id="feiring-linje2"></div>
+    </div>
+    <div class="feiring-kort" id="feiring-kort"></div>
+    <div class="feiring-linje3" id="feiring-linje3"></div>
+    <div class="feiring-effekt" id="feiring-effekt"></div>
+  </div>
+
+  <template id="rakett-mal">
     <svg class="rakett" viewBox="0 0 200 320" aria-hidden="true">
       <g class="flamme"><path d="M80 262 Q100 330 120 262 Z" fill="#ff9f1c"/><path d="M88 262 Q100 305 112 262 Z" fill="#ffe066"/></g>
       <path class="vinge" d="M62 200 L38 262 L82 246 Z"/><path class="vinge" d="M138 200 L162 262 L118 246 Z"/>
@@ -28,12 +37,7 @@
       <circle cx="100" cy="140" r="26" fill="#9fd8ff" stroke="#2b2150" stroke-width="7"/>
       <circle cx="92" cy="132" r="7" fill="#fff"/>
     </svg>
-    <div class="feiring-tekst">
-      <div class="feiring-linje1" id="feiring-linje1"></div>
-      <div class="feiring-linje2" id="feiring-linje2"></div>
-      <div class="feiring-linje3" id="feiring-linje3"></div>
-    </div>
-  </div>
+  </template>
 
   <div class="toast" id="toast" hidden>
     <span id="toast-tekst"></span>

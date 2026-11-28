@@ -123,8 +123,8 @@
       if (!sett) sett = new Set();
       sett.add(`${r.id}-${r.status[0]}`);
       tegn();
-      feir({ barn: barn.navn, farge: barn.farge, tekst: o.navn, poeng: o.poeng, art: r.status === "venter" ? "venter" : "stjerne" });
-      setTimeout(() => toast(r.status === "venter" ? "Nå må en voksen sjekke ⏳" : `${o.navn} ⭐`, r.id), 2900);
+      feir({ barn: barn.navn, farge: barn.farge, tekst: o.navn, poeng: o.poeng, bilde: o.bilde, art: r.status === "venter" ? "venter" : "stjerne" });
+      setTimeout(() => toast(r.status === "venter" ? "Nå må en voksen sjekke ⏳" : `${o.navn} ⭐`, r.id), 3400);
     } catch (e) {
       toast(e.message);
       if (e.sperret) oppdater();
@@ -138,30 +138,92 @@
     if (!feirer) nesteFeiring();
   }
 
+  const KONFETTIFARGER = ["#ff5fa2", "#3d8bff", "#ffd23f", "#2ecc71", "#9b5de5", "#ff9f1c", "#ffffff"];
+  const tilf = (a, b) => a + Math.random() * (b - a);
+  const velg = (liste) => liste[Math.floor(Math.random() * liste.length)];
+  const stil = (e, v) => { for (const [k, x] of Object.entries(v)) e.style.setProperty(k, x); return e; };
+
+  // Animasjonene som legges over bildet. En ny velges hver gang (aldri den samme to ganger på rad).
+  const EFFEKTER = {
+    konfetti(boks) {
+      for (let i = 0; i < 46; i++) {
+        const k = el("div", { class: "konfetti" });
+        stil(k, { left: `${tilf(0, 100)}%`, background: velg(KONFETTIFARGER), "--x": `${tilf(-18, 18)}vw`,
+          "--r": `${tilf(360, 1080)}deg`, "--d": `${tilf(2, 3.1)}s`, "--f": `${tilf(0, .9)}s` });
+        boks.append(k);
+      }
+    },
+    stjerneregn(boks) {
+      for (let i = 0; i < 22; i++) {
+        const s2 = stjerne("regnstjerne");
+        stil(s2, { left: `${tilf(0, 94)}%`, "--s": `${tilf(34, 80)}px`, "--x": `${tilf(-6, 6)}vw`, "--r": `${tilf(-360, 360)}deg`,
+          "--d": `${tilf(2.2, 3.2)}s`, "--f": `${tilf(0, 1)}s` });
+        boks.append(s2);
+      }
+    },
+    fyrverkeri(boks) {
+      [[22, 24, 0], [76, 30, .45], [50, 14, .9], [30, 70, 1.3], [72, 74, 1.6]].forEach(([x, y, f]) => {
+        const farge = velg(KONFETTIFARGER);
+        for (let i = 0; i < 16; i++) {
+          const v = (i / 16) * Math.PI * 2, avst = tilf(14, 22);
+          const g = el("div", { class: "gnist" });
+          stil(g, { "--px": `${x}%`, "--py": `${y}%`, color: farge, "--f": `${f}s`,
+            "--dx": `${Math.cos(v) * avst}vw`, "--dy": `${Math.sin(v) * avst}vw` });
+          boks.append(g);
+        }
+      });
+    },
+    rakett(boks) {
+      [[8, 0], [70, .7]].forEach(([x, f]) => {
+        const r = $("rakett-mal").content.firstElementChild.cloneNode(true);
+        stil(r, { "--rx": `${x}%` });
+        r.style.animationDelay = `${f}s`;
+        boks.append(r);
+      });
+      EFFEKTER.stjerneregn(boks);
+    },
+    ballonger(boks) {
+      for (let i = 0; i < 12; i++) {
+        const b = el("div", { class: "ballong" });
+        stil(b, { left: `${tilf(2, 88)}%`, "--c": velg(KONFETTIFARGER.slice(0, 6)), "--x": `${tilf(-8, 8)}vw`,
+          "--d": `${tilf(2.6, 3.4)}s`, "--f": `${tilf(0, .8)}s` });
+        boks.append(b);
+      }
+    },
+    glitter(boks) {
+      for (let i = 0; i < 36; i++) {
+        const g = el("span", { class: "glitter" }, velg(["✦", "★", "✧"]));
+        stil(g, { "--v": `${(i / 36) * 720}deg`, "--s": `${tilf(26, 60)}px`, "--f": `${(i / 36) * 1.1}s` });
+        boks.append(g);
+      }
+    },
+  };
+  let forrigeEffekt = null;
+
   function nesteFeiring() {
     const f = feirKo.shift();
     if (!f) { feirer = false; return; }
     feirer = true;
     const boks = $("feiring");
     boks.style.setProperty("--rakett", FARGEKODE[f.farge] || "#ff5fa2");
-    $("feiring-linje1").textContent = f.art === "venter" ? "Så flott," : f.art === "godkjent" ? "Godkjent!" : "Bra jobba,";
+    const venter = f.art === "venter";
+    $("feiring-linje1").textContent = venter ? "Så flott," : f.art === "godkjent" ? "Godkjent!" : "Godt jobba,";
     $("feiring-linje2").textContent = f.art === "godkjent" ? `${f.barn} +${f.poeng} ⭐` : `${f.barn.toUpperCase()}!`;
-    $("feiring-linje3").textContent = f.art === "venter" ? `${f.tekst} – en voksen sjekker ⏳` : `${f.tekst} ⭐`;
-    const himmel = $("feiring-himmel");
-    himmel.replaceChildren();
-    for (let i = 0; i < 22; i++) {
-      const s = el("span", {}, "✦");
-      s.style.left = `${Math.random() * 100}%`;
-      s.style.top = `${Math.random() * 80}%`;
-      s.style.fontSize = `${18 + Math.random() * 40}px`;
-      s.style.animationDelay = `${Math.random()}s`;
-      himmel.append(s);
-    }
+    $("feiring-linje3").textContent = venter ? `${f.tekst} – en voksen sjekker ⏳` : `${f.tekst} ⭐`;
+    const kort = $("feiring-kort");
+    kort.replaceChildren(bildeFor(f.bilde || "emoji:⭐"));
+    if (!venter) kort.append(stjerne("stempel"));
+    // Velg en animasjon (ikke den samme som sist). Venter-feiringen er roligere.
+    const navn = venter ? "glitter" : velg(Object.keys(EFFEKTER).filter((n) => n !== forrigeEffekt));
+    forrigeEffekt = navn;
+    const effekt = $("feiring-effekt");
+    effekt.replaceChildren();
+    EFFEKTER[navn](effekt);
     // Start animasjonene på nytt
     boks.hidden = true;
     void boks.offsetWidth;
     boks.hidden = false;
-    setTimeout(() => { boks.hidden = true; nesteFeiring(); }, 2900);
+    setTimeout(() => { boks.hidden = true; effekt.replaceChildren(); nesteFeiring(); }, 3400);
   }
 
   function marker() {
