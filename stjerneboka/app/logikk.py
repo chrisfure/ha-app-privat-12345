@@ -38,6 +38,7 @@ STANDARD = {
     "skjerm_browser": "", "barneside_url": "", "vis_ved_kort": "1",
     "varsle_tjeneste": "", "angre_sekunder": "120", "musikk_hoyttaler": "",
     "feiringslys_aktiv": "0", "feiringslys": "", "feiringslys_styrke": "90", "feiringslys_styrke_stille": "45",
+    "feiringslys_nar": "alt_ferdig",   # alt_ferdig = når alle rutinene i økta er gjort | hver_stjerne
 }
 HANDLINGER = ("oppgave", "vis_skjerm", "musikk", "ha")
 MEDIETYPER = ("auto", "track", "album", "playlist", "artist", "radio", "audiobook", "podcast")
@@ -450,8 +451,7 @@ class Stjerneboka:
         if r["status"] == "venter":
             melding = f"Så flott, {b['navn']}! Nå skal en voksen sjekke {o['navn'].lower()}."
         else:
-            melding = (f"Bra jobba, {b['navn']}! Du har {self.ros_tekst(o)}. "
-                       f"Det er stjerne nummer {antall} i dag!")
+            melding = f"Bra jobba, {b['navn']}! Du har {self.ros_tekst(o)}."
         data = {"registrering": r, "barn": b, "oppgave": o, "melding": melding, "stjerner_i_dag": antall,
                 "kilde": kilde}
         self._endret("registrert", data)
@@ -467,8 +467,7 @@ class Stjerneboka:
         b = self.db.ett_barn(r["barn_id"])
         o = self.db.en_oppgave(r["oppgave_id"]) if r["oppgave_id"] else {"navn": r["oppgave_navn"], "ros": ""}
         if godkjent:
-            melding = (f"Hurra, {b['navn']}! En voksen har godkjent {r['oppgave_navn'].lower()}. "
-                       f"Du fikk {r['poeng']} {'poeng' if r['poeng'] > 1 else 'stjerne'}!")
+            melding = f"Hurra, {b['navn']}! En voksen har godkjent {r['oppgave_navn'].lower()}."
         else:
             melding = f"{b['navn']}, {r['oppgave_navn'].lower()} er ikke helt ferdig ennå. Prøv en gang til!"
         self._endret("godkjent" if godkjent else "avvist",
@@ -644,6 +643,19 @@ class Stjerneboka:
                        "alt_ferdig": bool(na) and not mangler})
         return {"okt": okt, "okt_navn": OKT_NAVN[okt], "barn": ut, "ukepenger": self.ukepenger,
                 "naa": til_iso(t), "feiringer": self.feiringer(t)}
+
+    def fullforte_okt(self, r: dict, t: datetime | None = None) -> str | None:
+        """Nøkkel for økta hvis denne godkjente rutinen gjorde barnet ferdig med alle rutinene nå, ellers None."""
+        if not r or r.get("status") != "godkjent":
+            return None
+        o = self.db.en_oppgave(r["oppgave_id"]) if r.get("oppgave_id") else None
+        t = t or naa()
+        if not o or o["type"] != "rutine" or not self.aktuell(o, t):
+            return None
+        b = next((x for x in self.barnevisning(t)["barn"] if x["id"] == r["barn_id"]), None)
+        if not b or not b["alt_ferdig"]:
+            return None
+        return f"{r['barn_id']}:{til_iso(self.okt_start(t))}"
 
     def feiringer(self, t: datetime | None = None, sekunder: int = 30) -> list[dict]:
         """Nylige stjerner og godkjenninger, så barnesiden kan vise raketten uansett hvor de kom fra."""

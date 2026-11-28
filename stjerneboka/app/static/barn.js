@@ -239,11 +239,21 @@
     boks.style.setProperty("--rakett", FARGEKODE[f.farge] || "#ff5fa2");
     const venter = f.art === "venter";
     $("feiring-linje1").textContent = venter ? "Så flott," : f.art === "godkjent" ? "Godkjent!" : "Godt jobba,";
-    $("feiring-linje2").textContent = f.art === "godkjent" ? `${f.barn} +${f.poeng} ⭐` : `${f.barn.toUpperCase()}!`;
-    $("feiring-linje3").textContent = venter ? `${f.tekst} – en voksen sjekker ⏳` : `${f.tekst} ⭐`;
+    $("feiring-linje2").textContent = `${f.barn.toUpperCase()}!`;
+    $("feiring-linje3").textContent = venter ? `${f.tekst} – en voksen sjekker ⏳` : f.tekst;
     const kort = $("feiring-kort");
     kort.replaceChildren(bildeFor(f.bilde || "emoji:⭐"));
-    if (!venter) kort.append(stjerne("stempel"));
+    // Like mange stjerner som barnet fikk (1–3), stemplet inn én etter én
+    const rad = $("feiring-stjerner");
+    rad.replaceChildren();
+    if (!venter) {
+      const n = Math.max(1, Math.min(3, f.poeng || 1));
+      for (let i = 0; i < n; i++) {
+        const s2 = stjerne("rad-stjerne");
+        s2.style.animationDelay = `${0.6 + i * 0.38}s`;
+        rad.append(s2);
+      }
+    }
     // Velg en animasjon (ikke den samme som sist). Venter-feiringen er roligere.
     const navn = venter ? "glitter" : velg(Object.keys(EFFEKTER).filter((n) => n !== forrigeEffekt));
     forrigeEffekt = navn;

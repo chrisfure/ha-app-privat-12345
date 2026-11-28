@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 0.3.1
+
+- Feiringslys kommer nå som standard når et barn er ferdig med alle rutinene for morgenen/kvelden (én gang per økt). «Ved hver stjerne» kan velges under Innstillinger → Feiringslys.
+- Stemmen sier ikke lenger hvor mange stjerner barnet har. I stedet stemples like mange stjerner som oppgaven gir (1–3) inn på skjermen under bildet.
+
 ## 0.3.0
 
 - Kobling til Plasterboka: oppgaver kan føres som legemiddel/behandling, temperatur eller notat på riktig barn når stjernen er godkjent – og fjernes igjen ved angre.

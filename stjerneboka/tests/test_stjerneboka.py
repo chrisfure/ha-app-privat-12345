@@ -211,3 +211,19 @@ def test_plasterboka_temperatur_og_validering(sb):
     with pytest.raises(Feil):
         sb.lagre_oppgave({"navn": "X", "plasterboka": {"hva": "legemiddel", "legemiddel": ""}})
     assert sb.plasterboka_hendelse(sb.registrer(a, sb.tann)["registrering"]) is None
+
+
+def test_fullforte_okt_bare_nar_siste_rutine_er_gjort(sb):
+    t = kl(0, 19)
+    # Ola har tannpuss (kveld) og «gå på do» (hele dagen); Kari har bare tannpuss
+    r1 = sb.registrer(sb.a, sb.tann, t=t)["registrering"]
+    assert sb.fullforte_okt(r1, t) is None
+    r2 = sb.registrer(sb.a, sb.do, t=t)["registrering"]
+    assert sb.fullforte_okt(r2, t)
+    r3 = sb.registrer(sb.b, sb.tann, t=t)["registrering"]
+    assert sb.fullforte_okt(r3, t) and sb.fullforte_okt(r3, t) != sb.fullforte_okt(r2, t)
+
+
+def test_stemmen_sier_ikke_antall_stjerner(sb):
+    m = sb.registrer(sb.a, sb.tann)["melding"]
+    assert "stjerne" not in m and "nummer" not in m

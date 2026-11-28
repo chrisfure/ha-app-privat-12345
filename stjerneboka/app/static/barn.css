@@ -82,6 +82,10 @@ body { overflow-x: hidden; }
   animation: stempel .55s .55s cubic-bezier(.2, 1.7, .4, 1) both; }
 @keyframes kort-inn { from { transform: scale(.2) rotate(-12deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
 @keyframes vugg { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
+.feiring-stjerner { display: flex; gap: 2vw; z-index: 2; min-height: 1px; margin-top: 1vh; }
+.feiring-stjerner .rad-stjerne { width: min(22vw, 13vh); height: min(22vw, 13vh); filter: drop-shadow(0 6px 4px rgba(0,0,0,.45));
+  animation: stempel .5s cubic-bezier(.2, 1.7, .4, 1) both, glimt 1.2s 1.4s ease-in-out infinite alternate; }
+@keyframes glimt { from { transform: scale(1) rotate(0); } to { transform: scale(1.08) rotate(6deg); } }
 @keyframes stempel { from { transform: scale(3) rotate(-60deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
 
 .feiring-effekt { position: absolute; inset: 0; z-index: 3; pointer-events: none; }

@@ -68,7 +68,7 @@ Barnesiden er bare for hjemmenettet. Ikke åpne porten mot internett. Porten (82
 
 ## Feiringslys
 
-Under **Innstillinger → Feiringslys** velger du lys som skal feire med. Når en stjerne godkjennes, går de gjennom regnbuens farger i noen sekunder mens feiringen vises på skjermen – noen ganger likt, andre ganger «jager» fargene hverandre mellom lysene. Lysene tas et øyeblikksbilde av først og settes tilbake etterpå, også hvis de var av. I stille tid brukes lavere lysstyrke.
+Under **Innstillinger → Feiringslys** velger du lys som skal feire med, og når de skal feire: når et barn er ferdig med alle rutinene for morgenen/kvelden (standard, én gang per økt), eller ved hver stjerne. Da går de gjennom regnbuens farger i noen sekunder mens feiringen vises på skjermen – noen ganger likt, andre ganger «jager» fargene hverandre mellom lysene. Lysene tas et øyeblikksbilde av først og settes tilbake etterpå, også hvis de var av. I stille tid brukes lavere lysstyrke.
 
 ## Plasterboka
 

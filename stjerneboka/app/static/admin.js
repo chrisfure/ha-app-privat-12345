@@ -510,8 +510,14 @@
       el("button", { class: "knapp", onclick: () => gjor(async () => { await api("PUT", "api/innstillinger", I); const r = await api("POST", "api/test/skjerm"); toast(r.ok ? "Sendt til skjermen" : "Fikk ikke åpnet – sjekk ID og adresse"); }) }, "Lagre og test skjermen")));
 
     f.append(el("h2", {}, "💡 Feiringslys"), el("div", { class: "kort" },
-      el("p", { class: "hint", style: "margin-top:0" }, "Når en stjerne godkjennes, går disse lysene gjennom regnbuens farger mens feiringen vises – i litt forskjellig rekkefølge og mønster hver gang. Etterpå settes lysene tilbake slik de var (også av, hvis de var av). Bruk lys som kan vise farger."),
+      el("p", { class: "hint", style: "margin-top:0" }, "Lysene går gjennom regnbuens farger mens feiringen vises – i litt forskjellig rekkefølge og mønster hver gang. Etterpå settes lysene tilbake slik de var (også av, hvis de var av). Bruk lys som kan vise farger."),
       el("div", { class: "valg" }, sjekk("feiringslys_aktiv", "Feiringslys er på")),
+      el("label", { class: "felt" }, "Når skal lysene feire", (() => {
+        const s = el("select", {}, [["alt_ferdig", "Når alle rutinene for morgenen/kvelden er gjort"], ["hver_stjerne", "Ved hver stjerne"]]
+          .map(([k, v]) => el("option", { value: k, selected: (I.feiringslys_nar || "alt_ferdig") === k }, v)));
+        s.onchange = () => { I.feiringslys_nar = s.value; };
+        return s;
+      })()),
       el("label", { class: "felt" }, "Lys (adskilt med komma)", inn("feiringslys", { placeholder: "light.gang_1, light.gang_2" })),
       el("div", { class: "rad" }, el("label", { class: "felt" }, "Lysstyrke dag (%)", inn("feiringslys_styrke", { type: "number", min: 1, max: 100, style: "width:100px" })),
         el("label", { class: "felt" }, "Lysstyrke stille tid (%)", inn("feiringslys_styrke_stille", { type: "number", min: 1, max: 100, style: "width:100px" }))),
