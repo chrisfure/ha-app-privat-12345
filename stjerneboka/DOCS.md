@@ -56,7 +56,9 @@ Ukepenger = poeng fra pengeoppgaver × kroner per poeng. Endrer dere kronebeløp
 
 ## Barnesiden og veggskjermen
 
-Barnesiden viser oppgavene som gjelder nå, med ett felt per barn i barnets farge. Et trykk gir stjerne, rakett og «Bra jobba!» fra høyttaleren. Ferdige oppgaver får en stor stjerne. Et feiltrykk kan angres i to minutter.
+Barnesiden viser oppgavene som gjelder nå, med ett felt per barn i barnets farge. Den følger «først – så»-prinsippet fra visuelle dagsplaner: neste rutine vises stort under **Nå**, resten som små bilder under **Etterpå** (i rekkefølgen fra Oppgaver-fanen), og en stjernesti viser hvor langt barnet har kommet. Alle bildene kan trykkes, så rekkefølgen er en hjelp og ikke en tvang. Hjelpeoppgaver ligger i en egen rad, «Vil du hjelpe til?».
+
+Et trykk gir feiring på skjermen og «Bra jobba!» fra høyttaleren. Et feiltrykk kan angres i to minutter.
 
 Vis den på veggskjermen på én av disse måtene:
 

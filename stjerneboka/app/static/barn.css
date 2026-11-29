@@ -145,3 +145,43 @@ body { overflow-x: hidden; }
 .temp-ok, .temp-avbryt { border: 0; border-radius: 24px; font: 900 32px var(--font); padding: 18px 30px; }
 .temp-ok { background: var(--stjerne); color: #3a2e5c; flex: 1; }
 .temp-avbryt { background: #e9e4f3; color: #6b6188; }
+
+/* ---- «Først – så»: stjernesti, stort «Nå», små «Etterpå», egen hjelpe-rad ---- */
+.barn-topp { flex-wrap: wrap; }
+.sti { display: flex; align-items: center; gap: 6px; background: rgba(0, 0, 0, .22); border-radius: 999px; padding: 5px 14px; }
+.sti-stjerne { width: 34px; height: 34px; animation: sprett .5s cubic-bezier(.2, 1.6, .4, 1); }
+.sti-plass { width: 30px; height: 30px; margin: 2px; border-radius: 50%; border: 3px dashed rgba(255, 255, 255, .45);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 17px; }
+.sti-plass.venter { border-style: solid; border-color: rgba(255, 255, 255, .7); }
+.sti-tekst { font-size: 22px; font-weight: 900; margin-left: 6px; color: #fff; }
+.etikett { font-size: 19px; font-weight: 900; color: var(--dempet); text-transform: uppercase; letter-spacing: .06em; margin: 10px 4px 6px; }
+.plan { display: grid; grid-template-columns: 1fr; gap: 4px; }
+.plan-naa .naa { width: 100%; border: 0; border-radius: 30px; background: var(--flis); color: #3a2e5c; font-family: var(--font);
+  display: flex; align-items: center; gap: 18px; padding: 12px 22px 12px 12px; cursor: pointer;
+  box-shadow: 0 0 0 6px var(--b), 0 8px 0 rgba(0, 0, 0, .3); animation: naa-puls 2.4s ease-in-out infinite; }
+.plan-naa .naa:active { transform: scale(.97); }
+.naa .bilde { width: 34%; aspect-ratio: 21 / 20; display: flex; align-items: center; justify-content: center; flex: none; }
+.naa .bilde img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.naa .bilde .emoji { font-size: 150px; line-height: 1; }
+.naa .navn { font-size: 50px; font-weight: 900; line-height: 1.05; text-align: left; flex: 1; }
+.naa.ferdig-kort { background: #fff6d0; box-shadow: 0 0 0 6px var(--stjerne), 0 8px 0 rgba(0, 0, 0, .3); animation: none; justify-content: center; padding: 28px; }
+.ferdig-ikon { font-size: 110px; line-height: 1; }
+@keyframes naa-puls { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.015); } }
+.etterpa-liste, .hjelpe-liste { display: flex; gap: 12px; flex-wrap: wrap; }
+.mini { position: relative; width: 132px; border: 0; border-radius: 20px; background: var(--flis); color: #3a2e5c; font-family: var(--font);
+  padding: 6px 6px 8px; display: flex; flex-direction: column; align-items: center; cursor: pointer; opacity: .9;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, .25); }
+.mini:active { transform: scale(.95); }
+.mini .bilde { width: 100%; aspect-ratio: 21 / 20; display: flex; align-items: center; justify-content: center; }
+.mini .bilde img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.mini .bilde .emoji { font-size: 64px; line-height: 1; }
+.mini .navn { font-size: 17px; font-weight: 900; text-align: center; line-height: 1.1; }
+.mini .poeng { position: absolute; top: 6px; left: 8px; font-size: 14px; letter-spacing: -2px; }
+.mini .vent { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-size: 40px; }
+.mini.venter { background: #eae6f5; }
+.mini.ferdig { background: #fff6d0; box-shadow: 0 0 0 4px var(--stjerne), 0 4px 0 rgba(0, 0, 0, .25); }
+.mini .mini-stjerne { position: absolute; top: -10px; right: -8px; width: 44%; }
+.mini.liten { width: 104px; opacity: .85; }
+.mini.liten .navn { font-size: 15px; }
+.hjelpe { border-top: 2px dashed rgba(255, 255, 255, .2); margin-top: 16px; }
+.barn { margin-bottom: 22px; }

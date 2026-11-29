@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 0.4.0
+
+- Ny barneside etter «først – så»-prinsippet: én stor «Nå»-oppgave, de neste som små bilder under «Etterpå», og en stjernesti som fylles opp («3 av 5»). Når alt er gjort, vises «Alt ferdig».
+- Hjelpeoppgaver (familiebidrag/ekstra) ligger i en egen, mindre rad: «Vil du hjelpe til?». Er det bare hjelpeoppgaver i økta, vises de som før.
+- Siden tegnes bare på nytt når noe er endret, så animasjonene ikke starter om igjen.
+
 ## 0.3.1
 
 - Feiringslys kommer nå som standard når et barn er ferdig med alle rutinene for morgenen/kvelden (én gang per økt). «Ved hver stjerne» kan velges under Innstillinger → Feiringslys.

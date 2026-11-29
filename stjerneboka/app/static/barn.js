@@ -70,25 +70,80 @@
     return knapp;
   }
 
+  // Liten flis til «Etterpå» og «Hjelpe til»
+  function minifllis(barn, o, klasse = "") {
+    const k = el("button", { class: `mini ${klasse}${o.venter ? " venter" : ""}${o.ferdig ? " ferdig" : ""}`, type: "button",
+      onclick: () => trykk(barn, o) },
+      el("div", { class: "bilde" }, bildeFor(o.bilde)),
+      el("div", { class: "navn" }, o.navn));
+    if (o.type !== "rutine") k.append(el("div", { class: "poeng" }, "⭐".repeat(o.poeng)));
+    if (o.venter) k.append(el("div", { class: "vent" }, "⏳"));
+    if (o.ferdig) k.append(stjerne("mini-stjerne"));
+    return k;
+  }
+
+  // Stor flis for det barnet skal gjøre nå
+  function naaFlis(barn, o) {
+    return el("button", { class: "naa", type: "button", onclick: () => trykk(barn, o) },
+      el("div", { class: "bilde" }, bildeFor(o.bilde)),
+      el("div", { class: "navn" }, o.navn));
+  }
+
+  // Stjernestien: én plass per rutine – stjerne når den er gjort
+  function sti(rutiner) {
+    const ferdige = rutiner.filter((o) => o.ferdig).length;
+    return el("div", { class: "sti" },
+      rutiner.map((o) => o.ferdig ? stjerne("sti-stjerne") : el("span", { class: `sti-plass${o.venter ? " venter" : ""}` }, o.venter ? "⏳" : "")),
+      el("span", { class: "sti-tekst" }, `${ferdige} av ${rutiner.length}`));
+  }
+
+  let sistTegnet = "";
   function tegn() {
     if (!status) return;
+    // Tegn bare på nytt når noe faktisk er endret, så animasjonene ikke starter om igjen hvert 3. sekund
+    const nokkel = JSON.stringify({ ...status, naa: null, feiringer: null });
+    if (nokkel === sistTegnet) return;
+    sistTegnet = nokkel;
     $("okt").textContent = `${OKT_IKON[status.okt] || "⭐"} ${status.okt_navn}`;
     const boks = $("barn");
     boks.replaceChildren();
     const synlige = status.barn.filter((b) => b.rutiner.length || b.hjelpe.length);
     $("tom").hidden = synlige.length > 0;
     for (const b of synlige) {
-      const statustekst = b.alt_ferdig ? "🌟 Alt ferdig – bra jobba!"
-        : b.mangler.length ? `👉 Igjen: ${b.mangler.join(", ").toLowerCase()}` : "💪 Vil du hjelpe til?";
       const del = el("section", { class: `barn farge-${b.farge}` },
         el("div", { class: "barn-topp" },
           el("div", { class: "barn-navn" }, `${b.emoji ? b.emoji + " " : ""}${b.navn}`),
-          el("div", { class: "barn-stjerner" }, stjerne("stj"), String(b.stjerner_i_dag))),
-        el("div", { class: `barn-status${b.alt_ferdig ? " ferdig" : ""}` }, statustekst));
-      if (b.rutiner.length) del.append(el("div", { class: "rutenett" }, b.rutiner.map((o) => flis(b, o))));
+          b.rutiner.length ? sti(b.rutiner) : null,
+          el("div", { class: "barn-stjerner" }, stjerne("stj"), String(b.stjerner_i_dag))));
+      if (b.rutiner.length) {
+        const aapne = b.rutiner.filter((o) => !o.ferdig && !o.venter);
+        const venter = b.rutiner.filter((o) => o.venter);
+        const [naa, ...etterpa] = aapne;
+        const plan = el("div", { class: "plan" });
+        if (naa) {
+          plan.append(el("div", { class: "plan-naa" }, el("div", { class: "etikett" }, "Nå"), naaFlis(b, naa)));
+        } else {
+          plan.append(el("div", { class: "plan-naa" }, el("div", { class: "etikett" }, venter.length ? "Nesten" : "Ferdig"),
+            el("div", { class: "naa ferdig-kort" },
+              el("div", { class: "ferdig-ikon" }, venter.length ? "⏳" : (OKT_IKON[status.okt] || "🌟")),
+              el("div", { class: "navn" }, venter.length ? "En voksen sjekker" : "Alt ferdig – bra jobba!"))));
+        }
+        const resten = [...etterpa, ...venter];
+        if (resten.length) {
+          plan.append(el("div", { class: "plan-etterpa" }, el("div", { class: "etikett" }, "Etterpå"),
+            el("div", { class: "etterpa-liste" }, resten.map((o) => minifllis(b, o)))));
+        }
+        del.append(plan);
+      }
       if (b.hjelpe.length) {
-        del.append(el("div", { class: "seksjon" }, "💪 Hjelpe til"));
-        del.append(el("div", { class: "rutenett" }, b.hjelpe.map((o) => flis(b, o))));
+        if (b.rutiner.length) {
+          del.append(el("div", { class: "hjelpe" }, el("div", { class: "etikett" }, "💪 Vil du hjelpe til? Ekstra stjerner"),
+            el("div", { class: "hjelpe-liste" }, b.hjelpe.map((o) => minifllis(b, o, "liten")))));
+        } else {
+          // Bare hjelpeoppgaver (f.eks. på dagtid): vanlig rutenett
+          del.append(el("div", { class: "seksjon" }, "💪 Vil du hjelpe til?"));
+          del.append(el("div", { class: "rutenett" }, b.hjelpe.map((o) => flis(b, o))));
+        }
       }
       boks.append(del);
     }
