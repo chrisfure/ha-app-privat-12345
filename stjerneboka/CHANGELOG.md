@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.4.1
+
+- Bildet i «Nå» er mye større og fyller kortet bedre; «Etterpå»-bildene er mindre og roligere.
+
 ## 0.4.0
 
 - Ny barneside etter «først – så»-prinsippet: én stor «Nå»-oppgave, de neste som små bilder under «Etterpå», og en stjernesti som fylles opp («3 av 5»). Når alt er gjort, vises «Alt ferdig».
