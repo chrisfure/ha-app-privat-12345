@@ -130,16 +130,23 @@ class HAKobling:
     def _feiringslys(self) -> list[str]:
         return [x.strip() for x in (self.sb.inn.get("feiringslys") or "").split(",") if x.strip().startswith("light.")]
 
+    def _lys_sekunder(self) -> float:
+        try:
+            return max(2.0, min(60.0, float(self.sb.inn.get("feiringslys_sekunder") or 6)))
+        except ValueError:
+            return 6.0
+
     def _kanskje_feiringslys(self, r: dict) -> None:
+        sek = self._lys_sekunder()
         if self.sb.inn.get("feiringslys_nar") == "hver_stjerne":
-            asyncio.create_task(self.feiringslys())
+            asyncio.create_task(self.feiringslys(sekunder=sek))
             return
         # Standard: bare når stjernen gjør barnet ferdig med alle rutinene i økta – én gang per økt
         okt = self.sb.fullforte_okt(r)
         if okt and okt not in self._feiret_okt:
             self._feiret_okt.add(okt)
             log.info("Alle rutiner ferdig (%s) – feiringslys", okt)
-            asyncio.create_task(self.feiringslys(sekunder=6))
+            asyncio.create_task(self.feiringslys(sekunder=sek))
 
     async def feiringslys(self, sekunder: float = 3.6, test: bool = False) -> bool:
         """Lar lysene gå gjennom regnbuefargene mens feiringen vises, og setter dem tilbake etterpå.

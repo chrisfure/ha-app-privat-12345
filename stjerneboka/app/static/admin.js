@@ -518,6 +518,7 @@
         s.onchange = () => { I.feiringslys_nar = s.value; };
         return s;
       })()),
+      el("label", { class: "felt" }, "Hvor lenge lysene feirer (sekunder)", inn("feiringslys_sekunder", { type: "number", min: 2, max: 60, step: 1, style: "width:100px" })),
       el("label", { class: "felt" }, "Lys (adskilt med komma)", inn("feiringslys", { placeholder: "light.gang_1, light.gang_2" })),
       el("div", { class: "rad" }, el("label", { class: "felt" }, "Lysstyrke dag (%)", inn("feiringslys_styrke", { type: "number", min: 1, max: 100, style: "width:100px" })),
         el("label", { class: "felt" }, "Lysstyrke stille tid (%)", inn("feiringslys_styrke_stille", { type: "number", min: 1, max: 100, style: "width:100px" }))),

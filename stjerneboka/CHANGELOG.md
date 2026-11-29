@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.4.2
+
+- Lengden på lysfeiringen kan stilles (2–60 sekunder, standard 6) under Innstillinger → Feiringslys. Test-knappen bruker samme lengde.
+
 ## 0.4.1
 
 - Bildet i «Nå» er mye større og fyller kortet bedre; «Etterpå»-bildene er mindre og roligere.

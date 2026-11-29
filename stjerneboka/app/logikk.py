@@ -38,7 +38,8 @@ STANDARD = {
     "skjerm_browser": "", "barneside_url": "", "vis_ved_kort": "1",
     "varsle_tjeneste": "", "angre_sekunder": "120", "musikk_hoyttaler": "",
     "feiringslys_aktiv": "0", "feiringslys": "", "feiringslys_styrke": "90", "feiringslys_styrke_stille": "45",
-    "feiringslys_nar": "alt_ferdig",   # alt_ferdig = når alle rutinene i økta er gjort | hver_stjerne
+    "feiringslys_nar": "alt_ferdig",
+    "feiringslys_sekunder": "6",   # alt_ferdig = når alle rutinene i økta er gjort | hver_stjerne
 }
 HANDLINGER = ("oppgave", "vis_skjerm", "musikk", "ha")
 MEDIETYPER = ("auto", "track", "album", "playlist", "artist", "radio", "audiobook", "podcast")
@@ -143,6 +144,14 @@ class Stjerneboka:
         for lys in [x.strip() for x in (ok.get("feiringslys") or "").split(",") if x.strip()]:
             if not lys.startswith("light."):
                 raise Feil("Feiringslys må være lys (light.…), adskilt med komma")
+        if ok.get("feiringslys_sekunder"):
+            try:
+                sek = float(ok["feiringslys_sekunder"].replace(",", "."))
+            except ValueError:
+                raise Feil("Lengden på lysfeiringen må være et tall (sekunder)") from None
+            if not 2 <= sek <= 60:
+                raise Feil("Lysfeiringen kan vare fra 2 til 60 sekunder")
+            ok["feiringslys_sekunder"] = f"{sek:g}"
         if ok.get("tts") and not ok["tts"].startswith("tts."):
             raise Feil("Talemotoren må være en tts-enhet")
         for t in [x.strip() for x in (ok.get("varsle_tjeneste") or "").split(",") if x.strip()]:
