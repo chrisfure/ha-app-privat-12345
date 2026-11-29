@@ -4,7 +4,7 @@ Små apper for familiehverdagen, laget for Home Assistant.
 
 | App | Hva den gjør |
 |---|---|
-| [Babyuret](babyuret/DOCS.md) | Registrer babyens søvn, mat og bleier – raskt nok til å brukes med én hånd klokka tre om natta. |
+| [Babyuret](babyuret/DOCS.md) | Registrer babyens søvn, mat og bleier – raskt nok til å brukes med én hånd klokka tre om natta, også med store knapper på veggskjermen. |
 | [Plasterboka](plasterboka/DOCS.md) | Sykdomslogg for barna: temperatur, medisin og symptomer med ett trykk, døgndose per legemiddel og sykehistorie med feberkurver. |
 | [Styrkeboka](styrkeboka/DOCS.md) | Styrketrening med program, logging av sett, hviletimer og AI-trener – med historikk og fremgang per øvelse. |
 | [Smarthus](smarthus/DOCS.md) | Hele huset i én app: rom med faner, lys, varme og en Mer-side – enkel for alle, med redigeringsmodus for den som styrer oppsettet. |

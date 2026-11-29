@@ -1,6 +1,6 @@
 # Babyuret
 
-Registrer søvn, mat og bleier med ett trykk – fra telefonen, en fysisk knapp, en NFC-tag eller med stemmen.
+Registrer søvn, mat og bleier med ett trykk – fra telefonen, veggskjermen, en fysisk knapp, en NFC-tag eller med stemmen.
 
 ## Innstillinger
 
@@ -236,7 +236,31 @@ Med læring på brukes de 30 siste svarene, hver for seg med og uten støykilde.
 
 ## Veggskjermen
 
-Et enkelt markdown-kort:
+Babyuret har en egen side for veggskjermen med store knapper, så dere kan registrere rett fra skjermen – uten mobilen.
+
+Adressen er `http://<ip-til-home-assistant>:8211/`. Vis den på én av disse måtene:
+
+* et **nettsidekort** (iframe) i dashbordet med adressen over,
+* en **knapp som åpner en Browser Mod-popup** med samme adresse.
+
+Siden viser status (sover/våken/ammer med tid), prognosen og dagens tall, og knappene:
+
+* **Sover / Våknet** – ett trykk veksler. Knappen er fylt mens babyen sover.
+* **Venstre / Høyre** – starter amming. Siden som står for tur er merket «Neste». Mens det ammes: trykk på samme side (eller «Ferdig») for å avslutte, den andre siden (eller «Bytt side») for å bytte.
+* **Flaske** – velg mengde med hurtigvalgene eller − / +, og trykk «Registrer».
+* **Tiss / Bæsj / Tiss + bæsj** – ett trykk.
+
+Etter hvert trykk kommer en hake på knappen og en **Angre**-knapp nederst i 20 sekunder (det skjermen selv har gjort kan angres i 5 minutter). Et nytt trykk på samme knapp innen 4 sekunder telles ikke, så en treg berøringsskjerm ikke gir dobbel registrering. Venter et lydforslag («Våknet kl. …?»), kan det besvares på skjermen.
+
+**Tilpass under Innstillinger → Veggskjermen:**
+
+* Rekkefølge (▲ ▼), størrelse – **Stor** (hele bredden), **Vanlig** (halv) eller **Liten** (en tredjedel) – og egen tekst på hver knapp.
+* Skjul knapper dere ikke bruker. Amming- og flaskeknappene følger valget under Mating.
+* Hurtigvalg for flaske, om prognose og dagens tall skal vises, og utseende: følg nattmodus (mørk og rødtonet om natta), alltid lys eller alltid mørk.
+
+Registreringer fra skjermen vises som «Veggskjermen» i dagboken. Siden er bare for hjemmenettet – ikke åpne porten mot internett. Porten (8211) kan endres under appens Nettverk-innstillinger i Home Assistant.
+
+Vil dere bare ha én statuslinje, går det fortsatt an med et markdown-kort:
 
 ```yaml
 type: markdown

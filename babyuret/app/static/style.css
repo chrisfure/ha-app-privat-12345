@@ -629,3 +629,25 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   border: 0; background: var(--flate-2); color: inherit; font: inherit; font-weight: 800; font-size: 15px;
 }
 .dato-felt { margin-bottom: 10px; }
+
+/* ---- Innstillinger → Veggskjermen ---- */
+.skjerm-adresse { display: flex; align-items: center; gap: 10px; }
+.skjerm-adresse code { flex: 1; min-width: 0; overflow-wrap: anywhere; background: var(--flate-2); border-radius: 12px; padding: 12px 14px;
+  font-size: 15px; font-weight: 700; }
+.skjerm-adresse .lenkeknapp { flex: none; }
+.logg.skjerm-knapper { margin-top: 0; }
+.sk-rad { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 10px; align-items: center; padding: 10px 0; }
+.sk-rad.skjult .sk-navn, .sk-rad.skjult .sk-str { opacity: .45; }
+.sk-vis { width: 48px; height: 48px; border-radius: 14px; background: var(--flate-2); color: var(--dempet); display: grid; place-items: center;
+  font-size: 22px; font-weight: 800; }
+.sk-vis.paa { background: var(--farge, var(--tiss)); color: #fff; }
+.sk-navn { min-width: 0; font: inherit; font-size: 17px; font-weight: 800; color: var(--blekk); background: var(--flate-2); border: 2px solid transparent;
+  border-radius: 12px; padding: 11px 12px; }
+.sk-navn:focus { outline: none; border-color: var(--farge, var(--tiss)); }
+.sk-navn::placeholder { color: var(--blekk); opacity: .8; }
+.sk-flytt { display: flex; gap: 4px; }
+.sk-flytt button { width: 40px; height: 44px; border-radius: 12px; background: var(--flate-2); color: var(--dempet); font-size: 18px; font-weight: 800; }
+.sk-flytt button:disabled { opacity: .3; }
+.sk-str { grid-column: 2 / 4; min-height: 0; }
+.sk-str button { min-height: 38px; font-size: 14px; }
+.sk-ikon { color: var(--farge); }

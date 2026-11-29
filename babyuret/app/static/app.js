@@ -1479,6 +1479,67 @@ mode: queued`;
     return l;
   }
 
+  // ---------------------------------------------------------------- veggskjermen
+  const SKJERM_KNAPP = {
+    sovn: ["Sover", "maane", "k-sovn", "Søvn (blir «Våknet» mens babyen sover)"],
+    amming_v: ["Venstre", "hjerte", "k-mat", "Amming venstre"],
+    amming_h: ["Høyre", "hjerte", "k-mat", "Amming høyre"],
+    flaske: ["Flaske", "flaske", "k-mat", "Flaske"],
+    tiss: ["Tiss", "draape", "k-tiss", "Tiss"],
+    baesj: ["Bæsj", "baesj", "k-baesj", "Bæsj"],
+    begge: ["Tiss + bæsj", "draape", "k-tiss", "Tiss + bæsj"],
+  };
+  const STORRELSER = [["stor", "Stor"], ["vanlig", "Vanlig"], ["liten", "Liten"]];
+  function skjermAdresse() {
+    const h = location.hostname;
+    return h && !h.endsWith("nabu.casa") ? `http://${h}:8211/` : "http://<ip-til-home-assistant>:8211/";
+  }
+  function fyllSkjerm(sk) {
+    skjemaState.skjerm = JSON.parse(JSON.stringify(sk));
+    const adr = skjermAdresse();
+    $("skjerm-adresse").textContent = adr;
+    $("skjerm-aapne").hidden = adr.includes("<");
+    $("skjerm-aapne").href = adr;
+    $("inn-skjerm-ml").value = (sk.flaske_valg || []).join(", ");
+    tegnSkjerm();
+  }
+  function tegnSkjerm() {
+    const sk = skjemaState.skjerm;
+    const n = sk.knapper.length;
+    $("inn-skjerm-knapper").replaceChildren(...sk.knapper.map((k, i) => {
+      const [std, ik, kl, beskr] = SKJERM_KNAPP[k.id];
+      const mating = { amming_v: "amming", amming_h: "amming", flaske: "flaske" }[k.id];
+      const avMating = mating && skjemaState.mating !== "begge" && skjemaState.mating !== mating;
+      const flytt = (d) => { const [x] = sk.knapper.splice(i, 1); sk.knapper.splice(i + d, 0, x); tegnSkjerm(); };
+      const navn = el("input", { class: "sk-navn", type: "text", maxlength: "24", placeholder: std, value: k.tekst || "",
+        "aria-label": beskr, title: avMating ? `${beskr} – vises ikke med valgt mating` : beskr });
+      navn.addEventListener("input", () => { k.tekst = navn.value; });
+      return el("li", { class: `sk-rad ${kl}${k.synlig && !avMating ? "" : " skjult"}` },
+        el("button", { class: `sk-vis${k.synlig ? " paa" : ""}`, type: "button", "aria-label": k.synlig ? "Skjul" : "Vis",
+          onclick: () => { k.synlig = !k.synlig; tegnSkjerm(); } }, k.synlig ? ikon(ik) : "–"),
+        navn,
+        el("div", { class: "sk-flytt" },
+          el("button", { type: "button", "aria-label": "Flytt opp", disabled: i === 0, onclick: () => flytt(-1) }, "▲"),
+          el("button", { type: "button", "aria-label": "Flytt ned", disabled: i === n - 1, onclick: () => flytt(1) }, "▼")),
+        el("div", { class: "segment sk-str" }, STORRELSER.map(([v, t]) =>
+          el("button", { type: "button", class: k.storrelse === v ? "valgt" : "", onclick: () => { k.storrelse = v; tegnSkjerm(); } }, t))),
+      );
+    }));
+    document.querySelectorAll("#inn-skjerm-prognose button").forEach((b) => b.classList.toggle("valgt", (b.dataset.verdi === "paa") === sk.vis_prognose));
+    document.querySelectorAll("#inn-skjerm-idag button").forEach((b) => b.classList.toggle("valgt", (b.dataset.verdi === "paa") === sk.vis_i_dag));
+    document.querySelectorAll("#inn-skjerm-tema button").forEach((b) => b.classList.toggle("valgt", b.dataset.verdi === sk.tema));
+  }
+  document.querySelectorAll("#inn-skjerm-prognose button").forEach((b) =>
+    b.addEventListener("click", () => { skjemaState.skjerm.vis_prognose = b.dataset.verdi === "paa"; tegnSkjerm(); }));
+  document.querySelectorAll("#inn-skjerm-idag button").forEach((b) =>
+    b.addEventListener("click", () => { skjemaState.skjerm.vis_i_dag = b.dataset.verdi === "paa"; tegnSkjerm(); }));
+  document.querySelectorAll("#inn-skjerm-tema button").forEach((b) =>
+    b.addEventListener("click", () => { skjemaState.skjerm.tema = b.dataset.verdi; tegnSkjerm(); }));
+  function lesSkjerm() {
+    const ml = $("inn-skjerm-ml").value.split(/[,;\s]+/).map((x) => parseInt(x, 10)).filter((x) => x > 0);
+    return { ...skjemaState.skjerm, flaske_valg: ml };
+  }
+
   // ---------------------------------------------------------------- faner
   const FANER = ["registrer", "dagbok", "maalinger", "innstillinger"];
   function visFane(navn, oppdaterHash = true) {
@@ -1496,7 +1557,7 @@ mode: queued`;
   $("velkommen").addEventListener("click", () => visFane("innstillinger"));
 
   // ---------------------------------------------------------------- innstillinger
-  const skjemaState = { mating: "begge", ml: 90, kjonn: "", lyd: null };
+  const skjemaState = { mating: "begge", ml: 90, kjonn: "", lyd: null, skjerm: null };
   function tegnMating() {
     document.querySelectorAll("#inn-mating button").forEach((b) => b.classList.toggle("valgt", b.dataset.verdi === skjemaState.mating));
     document.querySelectorAll("#inn-kjonn button").forEach((b) => b.classList.toggle("valgt", b.dataset.verdi === skjemaState.kjonn));
@@ -1515,6 +1576,7 @@ mode: queued`;
     skjemaState.kjonn = inn.kjonn || "";
     tegnMating();
     fyllLyd(inn.lyd);
+    fyllSkjerm(inn.skjerm);
     if (!$("kilder").children.length) {
       api("api/kilder").then((k) => $("kilder").replaceChildren(...Object.values(k).map((x) =>
         el("li", {}, el("a", { href: x.url, target: "_blank", rel: "noopener" }, x.navn))))).catch(() => {});
@@ -1523,7 +1585,7 @@ mode: queued`;
   document.querySelectorAll("#inn-kjonn button").forEach((b) =>
     b.addEventListener("click", () => { skjemaState.kjonn = b.dataset.verdi; tegnMating(); }));
   document.querySelectorAll("#inn-mating button").forEach((b) =>
-    b.addEventListener("click", () => { skjemaState.mating = b.dataset.verdi; tegnMating(); }));
+    b.addEventListener("click", () => { skjemaState.mating = b.dataset.verdi; tegnMating(); if (skjemaState.skjerm) tegnSkjerm(); }));
   $("inn-ml-minus").addEventListener("click", () => { skjemaState.ml = Math.max(10, skjemaState.ml - 10); tegnMating(); });
   $("inn-ml-pluss").addEventListener("click", () => { skjemaState.ml = Math.min(400, skjemaState.ml + 10); tegnMating(); });
   $("inn-lagre").addEventListener("click", async () => {
@@ -1539,6 +1601,7 @@ mode: queued`;
         nattmodus_fra: $("inn-natt-fra").value || "21:00",
         nattmodus_til: $("inn-natt-til").value || "07:00",
         lyd: lesLyd(),
+        skjerm: lesSkjerm(),
       } });
       await last();
       visToast("Innstillingene er lagret", [], 2500);

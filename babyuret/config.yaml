@@ -1,5 +1,5 @@
 name: Babyuret
-version: "0.5.3"
+version: "0.6.0"
 slug: babyuret
 description: Registrer søvn, mat og bleier for babyen – med ett trykk.
 url: https://github.com/chrisfure/ha-app-privat-12345
@@ -13,4 +13,9 @@ panel_icon: mdi:baby-face-outline
 panel_title: Babyuret
 panel_admin: false
 homeassistant_api: true
+# Veggskjermen. Bare ment for hjemmenettet – ikke åpne porten mot internett.
+ports:
+  8098/tcp: 8211
+ports_description:
+  8098/tcp: Veggskjermen (store knapper)
 # Alle innstillinger gjøres inne i appen (fanen «Innstillinger»).

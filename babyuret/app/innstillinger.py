@@ -14,6 +14,7 @@ from datetime import date
 from pathlib import Path
 
 import lyd as lydmodul
+import skjerm as skjermmodul
 
 KL = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
@@ -33,7 +34,9 @@ class Innstillinger:
     nattmodus_til: str = "07:00"
     kjonn: str = ""  # gutt | jente | "" – brukes kun til å velge riktig vekstkurve
     lyd: dict = field(default_factory=lambda: dict(lydmodul.STANDARD))
+    skjerm: dict = field(default_factory=skjermmodul.standard)
     port: int = 8099
+    skjermport: int = 8098
 
     def offentlig(self) -> dict:
         return {
@@ -45,6 +48,7 @@ class Innstillinger:
             "nattmodus_fra": self.nattmodus_fra,
             "nattmodus_til": self.nattmodus_til,
             "lyd": self.lyd,
+            "skjerm": self.skjerm,
         }
 
     def oppdater(self, d: dict) -> dict:
@@ -87,6 +91,8 @@ class Innstillinger:
                 ny[felt] = d[felt]
         if "lyd" in d:
             ny["lyd"] = lydmodul.rens_oppsett(d["lyd"], self.lyd)
+        if "skjerm" in d:
+            ny["skjerm"] = skjermmodul.rens_oppsett(d["skjerm"], self.skjerm)
         for k, v in ny.items():
             setattr(self, k, v)
         return ny
@@ -100,7 +106,8 @@ def les() -> Innstillinger:
     if not data_dir.exists():
         data_dir = Path(__file__).resolve().parent.parent / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
-    cfg = Innstillinger(data_dir=data_dir, port=int(os.environ.get("BABYURET_PORT", "8099")))
+    cfg = Innstillinger(data_dir=data_dir, port=int(os.environ.get("BABYURET_PORT", "8099")),
+                        skjermport=int(os.environ.get("BABYURET_SKJERMPORT", "8098")))
 
     # Eldre versjon (0.1.0) hadde innstillingene i HA – ta dem med hvis de finnes.
     options = data_dir / "options.json"

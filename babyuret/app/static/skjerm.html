@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#FBF6EF">
+  <title>Babyuret</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+  <link rel="stylesheet" href="static/skjerm.css?v=0.6.0">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-maane" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></symbol>
+    <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-flaske" viewBox="0 0 24 24"><path d="M10 2h4M10.5 2v2.5L8.5 7v12.5A2.5 2.5 0 0 0 11 22h2a2.5 2.5 0 0 0 2.5-2.5V7l-2-2.5V2"/><path d="M8.5 11h7M8.5 15h7"/></symbol>
+    <symbol id="i-hjerte" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></symbol>
+    <symbol id="i-draape" viewBox="0 0 24 24"><path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11Z"/></symbol>
+    <symbol id="i-baesj" viewBox="0 0 24 24"><path d="M5 20.5h14a2.6 2.6 0 0 0 .6-5.1 2.6 2.6 0 0 0-2.4-3.9h-.4a2.6 2.6 0 0 0-2.3-3.8h-1c.7-1.5.1-3.3-1.9-4.7-.4 2-1.7 3.2-3.2 3.9a2.6 2.6 0 0 0-1.6 4.6h-.3a2.6 2.6 0 0 0-2.4 3.9 2.6 2.6 0 0 0 .9 5.1Z"/><path d="M9 15.5h6"/></symbol>
+    <symbol id="i-bytt" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
+    <symbol id="i-stopp" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></symbol>
+    <symbol id="i-ore" viewBox="0 0 24 24"><path d="M7 9a5 5 0 0 1 10 0c0 3-2.5 3.8-3.4 6.2-.6 1.7-1.6 3.8-3.6 3.8a3 3 0 0 1-3-3"/><path d="M10 9.5a2 2 0 0 1 4 0c0 1.3-1.2 1.6-1.5 2.6"/></symbol>
+  </svg>
+
+  <main id="app">
+    <header class="topp">
+      <div class="topp-navn">
+        <h1 id="navn">Babyuret</h1>
+        <span id="alder"></span>
+      </div>
+      <div class="klokke" id="klokke"></div>
+    </header>
+
+    <section class="helt" id="helt" data-tilstand="vaaken">
+      <div class="helt-rad">
+        <span class="helt-ikon" id="helt-ikon"><svg><use href="#i-sol"/></svg></span>
+        <div class="helt-tekst">
+          <div class="helt-merke" id="helt-merke">Våken</div>
+          <div class="helt-tid" id="helt-tid">–</div>
+        </div>
+      </div>
+      <div class="helt-under" id="helt-under"></div>
+      <div class="helt-prognose" id="helt-prognose" hidden></div>
+      <div class="helt-knapper" id="helt-knapper"></div>
+    </section>
+
+    <section class="forslag" id="forslag" hidden>
+      <div class="forslag-tekst"><svg><use href="#i-ore"/></svg><span id="forslag-tekst"></span></div>
+      <div class="forslag-knapper">
+        <button class="hk fyll" data-svar="vaaknet">Våknet</button>
+        <button class="hk" data-svar="sovnet_igjen">Sover fortsatt</button>
+        <button class="hk dempet" data-svar="feil">Feil</button>
+      </div>
+    </section>
+
+    <section class="knapper" id="knapper"></section>
+
+    <section class="i-dag" id="i-dag" hidden>
+      <div class="i-dag-tittel">I dag</div>
+      <div class="i-dag-tall" id="i-dag-tall"></div>
+    </section>
+
+    <p class="frakoblet" id="frakoblet" hidden>Får ikke kontakt med Babyuret – prøver igjen …</p>
+  </main>
+
+  <div class="lag" id="flaske-lag" hidden>
+    <div class="lag-kort k-mat">
+      <div class="lag-tittel"><svg><use href="#i-flaske"/></svg> Flaske</div>
+      <div class="ml-valg" id="ml-valg"></div>
+      <div class="ml-rad">
+        <button class="rund" id="ml-minus" aria-label="10 ml mindre">−</button>
+        <div class="ml-tall"><span id="ml-tall">90</span><small> ml</small></div>
+        <button class="rund" id="ml-pluss" aria-label="10 ml mer">+</button>
+      </div>
+      <div class="lag-knapper">
+        <button class="hk dempet" id="flaske-avbryt">Avbryt</button>
+        <button class="hk fyll stor" id="flaske-ok">Registrer</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden>
+    <span id="toast-tekst"></span>
+    <button id="toast-angre" hidden>Angre</button>
+  </div>
+
+  <script src="static/skjerm.js?v=0.6.0"></script>
+</body>
+</html>

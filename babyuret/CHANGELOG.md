@@ -1,5 +1,13 @@
 # Endringslogg
 
+## 0.6.0
+
+* Veggskjermen: egen side med store knapper for å registrere rett fra skjermen (`http://<home-assistant>:8211/`). Viser status med tid, prognose og dagens tall.
+* Knapper for søvn, amming venstre/høyre (med «Neste», «Bytt side» og «Ferdig»), flaske med hurtigvalg for mengde, tiss, bæsj og tiss + bæsj.
+* Hake på knappen og stor «Angre» etter hvert trykk. Dobbelttrykk på treg skjerm telles ikke.
+* Lydforslag («Våknet kl. …?») kan besvares på skjermen.
+* Nytt under Innstillinger → Veggskjermen: rekkefølge, størrelse (stor/vanlig/liten), egen tekst og skjul/vis per knapp, flaskevalg og utseende (følg nattmodus, lys eller mørk).
+
 ## 0.5.3
 
 * Babyuret vises nå i sidemenyen for alle brukere i Home Assistant, ikke bare administratorer.

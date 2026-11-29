@@ -303,6 +303,34 @@
         </div>
       </section>
 
+      <section class="kort skjema" id="inn-skjerm">
+        <h2>Veggskjermen</h2>
+        <p class="felt-hint">Store knapper for å registrere rett fra skjermen. Vis siden i et nettsidekort (iframe) eller en Browser Mod-popup på veggskjermen. Bare for hjemmenettet.</p>
+        <div class="skjerm-adresse">
+          <code id="skjerm-adresse">http://&lt;home-assistant&gt;:8211/</code>
+          <a class="knapp sekundaer lenkeknapp" id="skjerm-aapne" target="_blank" rel="noopener">Åpne</a>
+        </div>
+        <div class="felt"><span>Knapper – rekkefølge, størrelse og tekst</span></div>
+        <ol class="logg skjerm-knapper" id="inn-skjerm-knapper"></ol>
+        <p class="felt-hint">Stor = hele bredden, Vanlig = halv bredde, Liten = en tredjedel. Amming- og flaskeknappene følger valget under Mating.</p>
+        <label class="felt"><span>Hurtigvalg for flaske (ml, kommaseparert)</span>
+          <input type="text" id="inn-skjerm-ml" inputmode="numeric" autocomplete="off" placeholder="60, 90, 120, 150">
+        </label>
+        <div class="felt"><span>Vis prognose</span>
+          <div class="segment to" id="inn-skjerm-prognose"><button data-verdi="av">Av</button><button data-verdi="paa">På</button></div>
+        </div>
+        <div class="felt"><span>Vis tall for i dag</span>
+          <div class="segment to" id="inn-skjerm-idag"><button data-verdi="av">Av</button><button data-verdi="paa">På</button></div>
+        </div>
+        <div class="felt"><span>Utseende</span>
+          <div class="segment" id="inn-skjerm-tema">
+            <button data-verdi="auto">Følg nattmodus</button>
+            <button data-verdi="lys">Alltid lys</button>
+            <button data-verdi="mork">Alltid mørk</button>
+          </div>
+        </div>
+      </section>
+
       <button class="knapp lagre" id="inn-lagre">Lagre</button>
 
       <section class="kort skjema">

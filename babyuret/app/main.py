@@ -1,4 +1,9 @@
-"""Babyuret – webserver (Home Assistant ingress) og API."""
+"""Babyuret – to webservere.
+
+* Appen: Home Assistant ingress (port 8099) – alt, for de voksne i sidemenyen.
+* Veggskjermen: egen port (8098) på hjemmenettet – store knapper for å registrere.
+  Kan bare vise status, registrere og angre det skjermen nettopp gjorde.
+"""
 from __future__ import annotations
 
 import asyncio
@@ -15,6 +20,7 @@ from ha import HAKobling
 from logikk import Babyuret, Feil
 import maalinger as mal
 import referanser
+import skjerm
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("babyuret")
@@ -197,6 +203,51 @@ def lag_app(bu: Babyuret) -> web.Application:
     return app
 
 
+def lag_skjerm(bu: Babyuret) -> web.Application:
+    """Veggskjermen. Ingen innlogging – bare for hjemmenettet."""
+    routes = web.RouteTableDef()
+
+    @routes.get("/")
+    async def index(_req):
+        return web.FileResponse(STATISK / "skjerm.html", headers={"Cache-Control": "no-cache"})
+
+    @routes.get("/api/status")
+    async def status(_req):
+        bu.lyd.sjekk_frister()
+        return web.json_response(skjerm.status(bu))
+
+    @routes.post("/api/registrer")
+    async def registrer(req):
+        try:
+            d = await req.json()
+            res = skjerm.registrer(bu, d.get("handling"), d)
+        except (Feil, ValueError, TypeError) as e:
+            return _feil(str(e))
+        return web.json_response({**res, "status": skjerm.status(bu)})
+
+    @routes.post("/api/angre")
+    async def angre(req):
+        try:
+            res = skjerm.angre(bu, await req.json())
+        except (Feil, ValueError, TypeError) as e:
+            return _feil(str(e))
+        return web.json_response({**res, "status": skjerm.status(bu)})
+
+    @routes.post("/api/lyd/forslag/{fid:\\d+}")
+    async def lyd_svar(req):
+        d = await req.json()
+        try:
+            res = bu.lyd.svar(int(req.match_info["fid"]), d.get("svar"), skjerm.AV)
+        except ValueError as e:
+            return _feil(str(e))
+        return web.json_response({**res, "status": skjerm.status(bu)})
+
+    app = web.Application()
+    app.add_routes(routes)
+    app.router.add_static("/static/", STATISK)
+    return app
+
+
 async def main() -> None:
     cfg = innstillinger.les()
     db = Database(cfg.data_dir / "babyuret.db")
@@ -204,10 +255,11 @@ async def main() -> None:
     ha = HAKobling(bu)
     await ha.start()
 
-    runner = web.AppRunner(lag_app(bu))
-    await runner.setup()
-    await web.TCPSite(runner, "0.0.0.0", cfg.port).start()
-    log.info("Babyuret kjører på port %s", cfg.port)
+    for app, port in ((lag_app(bu), cfg.port), (lag_skjerm(bu), cfg.skjermport)):
+        runner = web.AppRunner(app)
+        await runner.setup()
+        await web.TCPSite(runner, "0.0.0.0", port).start()
+    log.info("Babyuret kjører – appen på %s (ingress), veggskjermen på %s", cfg.port, cfg.skjermport)
     await asyncio.Event().wait()
 
 
