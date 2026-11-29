@@ -93,7 +93,8 @@ CREATE TABLE IF NOT EXISTS innstillinger (
 """
 
 OPPGAVE_FELT = ("navn", "bilde", "type", "poeng", "godkjenning", "penger", "nar", "sperre",
-                "intervall_min", "maks_per_dag", "ros", "aktiv", "rekkefolge", "plasterboka")
+                "intervall_min", "maks_per_dag", "ros", "aktiv", "rekkefolge", "plasterboka",
+                "engang", "utloper")
 BARN_FELT = ("navn", "farge", "emoji", "aktiv", "rekkefolge")
 
 
@@ -122,7 +123,7 @@ class Database:
         self.con.execute("PRAGMA foreign_keys=ON")
         self.con.executescript(SKJEMA)
         self._migrer()
-        self.con.execute("PRAGMA user_version = 3")
+        self.con.execute("PRAGMA user_version = 4")
         self.con.commit()
 
     def _migrer(self) -> None:
@@ -133,6 +134,9 @@ class Database:
                 self.con.execute(f"ALTER TABLE kort ADD COLUMN {kol} TEXT")
         if "maks_per_dag" not in kolonner("oppgaver"):
             self.con.execute("ALTER TABLE oppgaver ADD COLUMN maks_per_dag INTEGER NOT NULL DEFAULT 0")
+        if "engang" not in kolonner("oppgaver"):   # engangsoppgave sendt til skjermen
+            self.con.execute("ALTER TABLE oppgaver ADD COLUMN engang INTEGER NOT NULL DEFAULT 0")
+            self.con.execute("ALTER TABLE oppgaver ADD COLUMN utloper TEXT")
         if "plasterboka" not in kolonner("oppgaver"):   # JSON: hva som skal føres i Plasterboka
             self.con.execute("ALTER TABLE oppgaver ADD COLUMN plasterboka TEXT NOT NULL DEFAULT ''")
         if "ekstra" not in kolonner("registreringer"):   # JSON, f.eks. {"temperatur": 37.8}

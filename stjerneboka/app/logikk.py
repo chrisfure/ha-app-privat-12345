@@ -367,6 +367,54 @@ class Stjerneboka:
         self._endret("oppgave", {})
         return o
 
+    # ------------------------------------------------------------ engangsoppgaver
+    VARIGHETER = {"i_dag": None, "24t": 24, "3d": 72, "7d": 168}
+
+    def lag_engang(self, d: dict, t: datetime | None = None) -> dict:
+        """En oppgave utenom rutinene (gjerne med et bilde tatt med mobilen), sendt til skjermen for valgte barn."""
+        t = t or naa()
+        barn = [int(x) for x in (d.get("barn") or [])]
+        if not barn:
+            raise Feil("Velg hvem oppgaven gjelder for")
+        varighet = d.get("varighet") or "i_dag"
+        if varighet not in self.VARIGHETER:
+            raise Feil("Ugyldig varighet")
+        timer = self.VARIGHETER[varighet]
+        utloper = self.dag_start(t) + timedelta(days=1) if timer is None else t + timedelta(hours=timer)
+        poeng = int(d.get("poeng") or 1)
+        bilde = str(d.get("bilde") or "").strip() or "emoji:⭐"
+        ut = self._rens_oppgave({"navn": d.get("navn"), "bilde": bilde, "type": "ekstra",
+                                 "poeng": max(1, min(3, poeng)), "nar": "hele_dagen", "sperre": "dag",
+                                 "godkjenning": 1 if d.get("godkjenning") else 0, "barn": barn,
+                                 "ros": str(d.get("ros") or "").strip()}, True)
+        if not ut.get("barn"):
+            raise Feil("Velg hvem oppgaven gjelder for")
+        ut.update(engang=1, utloper=til_iso(utloper), rekkefolge=0)
+        o = self.db.lagre_oppgave(ut, None)
+        self._endret("oppgave", {})
+        return o
+
+    def engangsstatus(self, o: dict, t: datetime | None = None) -> dict:
+        """Hvem som har gjort en engangsoppgave, og om den fortsatt gjelder."""
+        t = t or naa()
+        per_barn = {bid: self.oppgavestatus(bid, o, t) for bid in o["barn"]}
+        alle_ferdig = all(st["ferdig"] for st in per_barn.values())
+        utlopt = bool(o.get("utloper")) and fra_iso(o["utloper"]) <= t
+        return {"per_barn": per_barn, "alle_ferdig": alle_ferdig, "utlopt": utlopt}
+
+    def rydd_engang(self, t: datetime | None = None) -> None:
+        """Arkiver engangsoppgaver som er utløpt, eller som alle har gjort (etter angrefristen)."""
+        t = t or naa()
+        frist = timedelta(seconds=int(_tall(self.inn.get("angre_sekunder"), 120)))
+        for o in self.db.oppgaver(bare_aktive=True):
+            if not o.get("engang"):
+                continue
+            st = self.engangsstatus(o, t)
+            ferdig_lenge = st["alle_ferdig"] and all(
+                s["siste_tid"] and t - fra_iso(s["siste_tid"]) > frist for s in st["per_barn"].values())
+            if st["utlopt"] or ferdig_lenge:
+                self.db.lagre_oppgave({"aktiv": 0}, o["id"])
+
     def legg_til_mal(self, indeks: int, barn: list[int]) -> dict:
         if not 0 <= indeks < len(MALER):
             raise Feil("Ukjent forslag")
@@ -378,6 +426,8 @@ class Stjerneboka:
 
     # ------------------------------------------------------------ status
     def _vindu_start(self, o: dict, t: datetime) -> datetime | None:
+        if o.get("engang"):   # gjøres én gang, uansett dag
+            return datetime(2000, 1, 1, tzinfo=self.tz)
         s = o["sperre"]
         if s == "okt":
             return self.okt_start(t)
@@ -624,10 +674,13 @@ class Stjerneboka:
         okt = self.okt(t)
         angre_grense = int(_tall(self.inn.get("angre_sekunder"), 120))
         ut = []
+        self.rydd_engang(t)
         for b in self.db.barn(bare_aktive=True):
-            na, hjelpe, mangler = [], [], []
+            na, hjelpe, mangler, engang = [], [], [], []
             for o in self._for_barn(b["id"]):
                 if not self.aktuell(o, t):
+                    continue
+                if o.get("engang") and o.get("utloper") and fra_iso(o["utloper"]) <= t:
                     continue
                 st = self.oppgavestatus(b["id"], o, t)
                 kan_angre = bool(st["siste_id"] and (st["ferdig"] or st["venter"]) and st["siste_tid"]
@@ -639,7 +692,10 @@ class Stjerneboka:
                         "brukt_i_dag": st["brukt_i_dag"],
                         "spor_temperatur": self.plasterboka_valg(o).get("hva") == "temperatur",
                         "angre_id": st["siste_id"] if kan_angre else None}
-                if o["type"] == "rutine":
+                if o.get("engang"):
+                    if not st["ferdig"]:          # gjort = borte fra skjermen
+                        engang.append(kort)
+                elif o["type"] == "rutine":
                     na.append(kort)
                     if not (st["ferdig"] or st["venter"]):
                         mangler.append(o["navn"])
@@ -648,7 +704,7 @@ class Stjerneboka:
             uke = self.ukesum(b["id"], self.uke_start(t))
             ut.append({"id": b["id"], "navn": b["navn"], "farge": b["farge"], "emoji": b["emoji"],
                        "stjerner_i_dag": self.stjerner_i_dag(b["id"], t), "uke": uke,
-                       "rutiner": na, "hjelpe": hjelpe, "mangler": mangler,
+                       "rutiner": na, "hjelpe": hjelpe, "mangler": mangler, "engang": engang,
                        "alt_ferdig": bool(na) and not mangler})
         return {"okt": okt, "okt_navn": OKT_NAVN[okt], "barn": ut, "ukepenger": self.ukepenger,
                 "naa": til_iso(t), "feiringer": self.feiringer(t)}
@@ -706,7 +762,16 @@ class Stjerneboka:
         ventende = [{**r, "barn": navn.get(r["barn_id"], "?")} for r in self.db.registreringer(status="venter")]
         siste = [{**r, "barn": navn.get(r["barn_id"], "?")}
                  for r in self.db.registreringer(fra=til_iso(t - timedelta(days=14)), grense=120)]
-        return {"barn": barn, "uker": uker, "ventende": ventende, "siste": siste,
+        engang = []
+        for o in self.db.oppgaver(bare_aktive=True):
+            if o.get("engang"):
+                st = self.engangsstatus(o, t)
+                engang.append({"id": o["id"], "navn": o["navn"], "bilde": o["bilde"], "poeng": o["poeng"],
+                               "utloper": o["utloper"], "godkjenning": bool(o["godkjenning"]),
+                               "barn": [{"navn": navn.get(bid, "?"),
+                                         "status": "ferdig" if s["ferdig"] else "venter" if s["venter"] else "ikke"}
+                                        for bid, s in st["per_barn"].items()]})
+        return {"barn": barn, "uker": uker, "ventende": ventende, "siste": siste, "engang": engang,
                 "ukepenger": self.ukepenger, "kr_per_poeng": self.kr_per_poeng,
                 "barnevisning": self.barnevisning(t)}
 

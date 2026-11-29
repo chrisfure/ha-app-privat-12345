@@ -29,7 +29,7 @@
       body: data ? JSON.stringify(data) : undefined });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.feil || "Noe gikk galt");
-    if (j.oppgaver && j.innstillinger) { D = j; tegn(); }
+    if (j.oppgaver && j.innstillinger) { j.oppgaver = j.oppgaver.filter((o) => !o.engang); D = j; tegn(); }
     return j;
   }
   async function gjor(fn, ok) {
@@ -65,6 +65,19 @@
         el("p", { class: "hint" }, "Start med å legge inn barna under «Barn», og velg oppgaver under «Oppgaver». Barnesiden viser oppgavene på veggskjermen."),
         el("button", { class: "knapp primar", onclick: () => byttFane("barn") }, "Legg inn barn")));
       return;
+    }
+    f.append(el("button", { class: "knapp primar stor-knapp", onclick: engangDialog }, "📸 Send en engangsoppgave til skjermen"));
+    if ((D.engang || []).length) {
+      f.append(el("h2", {}, `📸 Engangsoppgaver (${D.engang.length})`));
+      const k = el("div", { class: "kort" });
+      for (const e of D.engang) {
+        const st = e.barn.map((b) => `${b.navn} ${b.status === "ferdig" ? "⭐" : b.status === "venter" ? "⏳" : "–"}`).join(" · ");
+        k.append(el("div", { class: "liste-rad" }, thumb(e.bilde),
+          el("div", { class: "vokse" }, el("div", { class: "tittel" }, e.navn),
+            el("div", { class: "under" }, `${st} · ${"⭐".repeat(e.poeng)} · gjelder til ${dato(e.utloper)} kl. ${kl(e.utloper)}`)),
+          el("button", { class: "knapp fare liten", onclick: () => gjor(() => api("DELETE", `api/engang/${e.id}`), "Fjernet fra skjermen") }, "Fjern")));
+      }
+      f.append(k);
     }
     if (D.ventende.length) {
       f.append(el("h2", {}, `⏳ Venter på godkjenning (${D.ventende.length})`));
@@ -157,6 +170,63 @@
       o.plasterboka ? el("span", { class: "merke" }, "🩹 Plasterboka") : null,
       !o.aktiv ? el("span", { class: "merke" }, "Av") : null,
     ];
+  }
+
+  // Gjør bildet fra mobilkameraet mindre før opplasting (raskere, og under grensen på 5 MB)
+  async function forminsk(fil, maks = 1400) {
+    try {
+      const bm = await createImageBitmap(fil, { imageOrientation: "from-image" });
+      const skala = Math.min(1, maks / Math.max(bm.width, bm.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(bm.width * skala); c.height = Math.round(bm.height * skala);
+      c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
+      return await new Promise((ok) => c.toBlob((b) => ok(b || fil), "image/jpeg", 0.85));
+    } catch (_) { return fil; }
+  }
+
+  function engangDialog() {
+    const s = { bilde: "", barn: new Set(D.barn.filter((b) => b.aktiv).length === 1 ? [D.barn[0].id] : []), poeng: 1, godkjenning: false, varighet: "i_dag", vis: true };
+    const forhand = el("div", { class: "engang-bilde" }, el("span", {}, "📷"));
+    const fil = el("input", { type: "file", accept: "image/*", capture: "environment", hidden: true });
+    const bildeKnapp = el("button", { class: "knapp", type: "button", onclick: () => fil.click() }, "📸 Ta bilde / velg bilde");
+    fil.onchange = async () => {
+      if (!fil.files[0]) return;
+      bildeKnapp.textContent = "Laster opp …";
+      try {
+        const blob = await forminsk(fil.files[0]);
+        const fd = new FormData(); fd.append("fil", blob, "bilde.jpg");
+        const r = await fetch("api/bilder", { method: "POST", body: fd });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.feil || "Opplasting feilet");
+        s.bilde = j.bilde;
+        forhand.replaceChildren(el("img", { src: `bilder/${j.bilde.slice(4)}`, alt: "" }));
+      } catch (e) { toast(e.message); }
+      bildeKnapp.textContent = "📸 Ta nytt bilde";
+    };
+    const navn = el("input", { maxlength: 40, placeholder: "Bær inn veden" });
+    const barnValg = el("div", { class: "valg" }, D.barn.filter((b) => b.aktiv).map((b) => {
+      const c = el("input", { type: "checkbox", checked: s.barn.has(b.id) });
+      c.onchange = () => { c.checked ? s.barn.add(b.id) : s.barn.delete(b.id); };
+      return el("label", {}, c, `${b.emoji || ""} ${b.navn}`);
+    }));
+    const poeng = el("select", {}, [1, 2, 3].map((p) => el("option", { value: p }, "⭐".repeat(p))));
+    const varighet = el("select", {}, [["i_dag", "Resten av dagen"], ["24t", "24 timer"], ["3d", "3 dager"], ["7d", "En uke"]].map(([k, v]) => el("option", { value: k }, v)));
+    const godkj = el("input", { type: "checkbox" });
+    const vis = el("input", { type: "checkbox", checked: true });
+    dialog("📸 Engangsoppgave", [
+      el("p", { class: "hint", style: "margin-top:0" }, "Vises som eneste oppgave på skjermen for barna du velger, til den er gjort. Rutinene kommer tilbake etterpå."),
+      forhand, el("div", { class: "rad" }, bildeKnapp), fil,
+      el("label", { class: "felt" }, "Hva skal gjøres?", navn),
+      el("div", { class: "felt" }, el("b", { class: "hint" }, "Hvem gjelder den for"), barnValg),
+      el("div", { class: "rad" }, el("label", { class: "felt" }, "Stjerner", poeng), el("label", { class: "felt" }, "Gjelder", varighet)),
+      el("div", { class: "valg" }, el("label", {}, godkj, "En voksen må godkjenne")),
+      el("div", { class: "valg" }, el("label", {}, vis, "Åpne skjermen og si fra på høyttaleren")),
+    ], [avbryt(), el("button", { class: "knapp primar", onclick: () => {
+      if (!navn.value.trim()) return toast("Skriv hva som skal gjøres");
+      if (!s.barn.size) return toast("Velg minst ett barn");
+      gjor(async () => { await api("POST", "api/engang", { navn: navn.value, bilde: s.bilde, barn: [...s.barn], poeng: +poeng.value,
+        varighet: varighet.value, godkjenning: godkj.checked, vis: vis.checked }); lukk(); }, "Sendt til skjermen ⭐");
+    } }, "Send til skjermen")]);
   }
 
   function tegnOppgaver() {

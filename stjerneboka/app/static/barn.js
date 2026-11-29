@@ -97,6 +97,27 @@
       el("span", { class: "sti-tekst" }, `${ferdige} av ${rutiner.length}`));
   }
 
+  // En engangsoppgave vises alene – stort bilde, ingenting annet å velge mellom
+  function engangDel(b) {
+    const [forst, ...resten] = b.engang;
+    const stort = el("button", { class: `naa engang${forst.venter ? " venter" : ""}`, type: "button", onclick: () => trykk(b, forst) },
+      el("div", { class: "bilde" }, bildeFor(forst.bilde)),
+      el("div", { class: "engang-tekst" },
+        el("div", { class: "navn" }, forst.navn),
+        el("div", { class: "engang-stjerner" }, Array.from({ length: forst.poeng || 1 }, () => stjerne("engang-stjerne"))),
+        forst.venter ? el("div", { class: "engang-vent" }, "⏳ En voksen sjekker") : null));
+    const del = el("section", { class: `barn farge-${b.farge}` },
+      el("div", { class: "barn-topp" },
+        el("div", { class: "barn-navn" }, `${b.emoji ? b.emoji + " " : ""}${b.navn}`),
+        el("div", { class: "barn-stjerner" }, stjerne("stj"), String(b.stjerner_i_dag))),
+      el("div", { class: "plan-naa" }, el("div", { class: "etikett" }, "📸 Ny oppgave"), stort));
+    if (resten.length) {
+      del.append(el("div", { class: "plan-etterpa" }, el("div", { class: "etikett" }, "Etterpå"),
+        el("div", { class: "etterpa-liste" }, resten.map((o) => minifllis(b, o)))));
+    }
+    return del;
+  }
+
   let sistTegnet = "";
   function tegn() {
     if (!status) return;
@@ -107,9 +128,10 @@
     $("okt").textContent = `${OKT_IKON[status.okt] || "⭐"} ${status.okt_navn}`;
     const boks = $("barn");
     boks.replaceChildren();
-    const synlige = status.barn.filter((b) => b.rutiner.length || b.hjelpe.length);
+    const synlige = status.barn.filter((b) => b.rutiner.length || b.hjelpe.length || (b.engang || []).length);
     $("tom").hidden = synlige.length > 0;
     for (const b of synlige) {
+      if ((b.engang || []).length) { boks.append(engangDel(b)); continue; }
       const del = el("section", { class: `barn farge-${b.farge}` },
         el("div", { class: "barn-topp" },
           el("div", { class: "barn-navn" }, `${b.emoji ? b.emoji + " " : ""}${b.navn}`),

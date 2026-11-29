@@ -187,3 +187,15 @@ body { overflow-x: hidden; }
 .barn { margin-bottom: 22px; }
 .barn { padding: 10px 14px 14px; }
 .barn-navn { font-size: 36px; }
+
+/* Engangsoppgave: bildet tar mesteparten av plassen */
+.plan-naa .naa.engang { flex-direction: column; align-items: stretch; padding: 10px; gap: 10px; }
+.naa.engang .bilde { width: 100%; aspect-ratio: 4 / 3; max-height: 52vh; border-radius: 22px; overflow: hidden; background: #f1edf8; }
+.naa.engang .bilde img { object-fit: cover; }
+.naa.engang .bilde .emoji { font-size: 200px; }
+.engang-tekst { display: flex; align-items: center; gap: 16px; padding: 0 10px 4px; flex-wrap: wrap; }
+.naa.engang .navn { font-size: 52px; text-align: left; flex: 1; }
+.engang-stjerner { display: flex; gap: 6px; }
+.engang-stjerne { width: 54px; height: 54px; }
+.engang-vent { width: 100%; font-size: 26px; font-weight: 900; color: #6b6188; }
+.naa.engang.venter { background: #eae6f5; animation: none; }

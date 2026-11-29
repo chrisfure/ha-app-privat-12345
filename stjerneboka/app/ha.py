@@ -114,6 +114,16 @@ class HAKobling:
         return await self.tjeneste("tts", "speak", {"entity_id": inn["tts"], "message": melding,
                                                     "media_player_entity_id": inn["hoyttaler"]})
 
+    async def ny_engang(self, o: dict) -> None:
+        """Åpne barnesiden på veggskjermen og si fra om den nye oppgaven."""
+        await self.vis_skjerm()
+        navn = [b["navn"] for b in self.sb.db.barn(bare_aktive=True) if b["id"] in o["barn"]]
+        if not navn:
+            return
+        hvem = navn[0] if len(navn) == 1 else ", ".join(navn[:-1]) + " og " + navn[-1]
+        du = "du" if len(navn) == 1 else "dere"
+        asyncio.create_task(self.si(f"{hvem}, nå har {du} fått en ny oppgave på skjermen: {o['navn']}.", fanfare=True))
+
     async def vis_skjerm(self) -> bool:
         inn = self.sb.inn
         if not inn.get("skjerm_browser") or not inn.get("barneside_url"):

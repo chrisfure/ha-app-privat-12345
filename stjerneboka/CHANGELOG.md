@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 0.5.0
+
+- Engangsoppgaver: ta et bilde med mobilen, skriv hva som skal gjøres, velg barn, stjerner og hvor lenge den gjelder. Oppgaven vises alene på skjermen for de valgte barna til den er gjort (eller utløper), og skjermen åpnes med en beskjed på høyttaleren.
+- Bildet gjøres mindre på mobilen før opplasting.
+- Aktive engangsoppgaver vises øverst i Oversikt med status per barn og en «Fjern»-knapp.
+
 ## 0.4.2
 
 - Lengden på lysfeiringen kan stilles (2–60 sekunder, standard 6) under Innstillinger → Feiringslys. Test-knappen bruker samme lengde.

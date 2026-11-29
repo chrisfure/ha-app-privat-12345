@@ -72,6 +72,12 @@ Barnesiden er bare for hjemmenettet. Ikke åpne porten mot internett. Porten (82
 
 Under **Innstillinger → Feiringslys** velger du lys som skal feire med, og når de skal feire: når et barn er ferdig med alle rutinene for morgenen/kvelden (standard, én gang per økt), eller ved hver stjerne. Da går de gjennom regnbuens farger i noen sekunder mens feiringen vises på skjermen – noen ganger likt, andre ganger «jager» fargene hverandre mellom lysene. Lysene tas et øyeblikksbilde av først og settes tilbake etterpå, også hvis de var av. I stille tid brukes lavere lysstyrke.
 
+## Engangsoppgaver
+
+Øverst i **Oversikt** ligger **📸 Send en engangsoppgave til skjermen**. Ta et bilde (eller velg et), skriv hva som skal gjøres, og velg hvilke barn den gjelder for, hvor mange stjerner den gir, om en voksen må godkjenne og hvor lenge den gjelder (resten av dagen, 24 timer, 3 dager eller en uke).
+
+For de valgte barna vises oppgaven alene på skjermen, med bildet stort, til den er gjort. Deretter kommer rutinene tilbake. Barn som ikke er valgt, ser sine vanlige oppgaver. Med «Åpne skjermen og si fra» åpnes barnesiden på veggskjermen og høyttaleren sier fra om den nye oppgaven. Aktive engangsoppgaver står øverst i Oversikt, der de også kan fjernes.
+
 ## Plasterboka
 
 I oppgaveeditoren kan **🩹 Før i Plasterboka** slås på. Når stjernen er godkjent (med en gang, eller når en voksen godkjenner), føres den på riktig barn i Plasterboka. Angres stjernen, fjernes den der også. Barnets navn må være likt i begge appene.

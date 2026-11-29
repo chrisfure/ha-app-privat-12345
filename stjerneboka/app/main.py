@@ -172,6 +172,25 @@ def lag_admin(sb: Stjerneboka, ha: HAKobling, bildemappe: Path) -> web.Applicati
         sb.slett_oppgave(_id(req))
         return web.json_response(_alt(req))
 
+    @routes.post("/api/engang")
+    @fanget
+    async def engang(req):
+        d = await req.json()
+        o = sb.lag_engang(d)
+        if d.get("vis", True):
+            await ha.ny_engang(o)
+        return web.json_response(_alt(req))
+
+    @routes.delete("/api/engang/{id}")
+    @fanget
+    async def fjern_engang(req):
+        o = sb.db.en_oppgave(_id(req))
+        if not o or not o.get("engang"):
+            raise Feil("Fant ikke engangsoppgaven")
+        sb.db.lagre_oppgave({"aktiv": 0}, o["id"])
+        sb._endret("oppgave", {})
+        return web.json_response(_alt(req))
+
     @routes.put("/api/rekkefolge")
     @fanget
     async def rekkefolge(req):

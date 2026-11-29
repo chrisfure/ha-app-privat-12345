@@ -227,3 +227,24 @@ def test_fullforte_okt_bare_nar_siste_rutine_er_gjort(sb):
 def test_stemmen_sier_ikke_antall_stjerner(sb):
     m = sb.registrer(sb.a, sb.tann)["melding"]
     assert "stjerne" not in m and "nummer" not in m
+
+
+def test_engangsoppgave_vises_alene_og_forsvinner_nar_gjort(sb):
+    t = kl(1, 10)
+    o = sb.lag_engang({"navn": "Bær inn veden", "barn": [sb.a, sb.b], "poeng": 2, "varighet": "i_dag"}, t)
+    v = {b["id"]: b for b in sb.barnevisning(t)["barn"]}
+    assert [e["navn"] for e in v[sb.a]["engang"]] == ["Bær inn veden"]
+    assert all(h["id"] != o["id"] for h in v[sb.a]["hjelpe"])
+    sb.registrer(sb.a, o["id"], t=t)
+    with pytest.raises(Sperret):
+        sb.registrer(sb.a, o["id"], t=kl(1, 11))
+    v = {b["id"]: b for b in sb.barnevisning(kl(1, 10, 1))["barn"]}
+    assert v[sb.a]["engang"] == [] and len(v[sb.b]["engang"]) == 1
+    # Utløper ved midnatt
+    assert sb.barnevisning(kl(2, 8))["barn"][1]["engang"] == []
+    assert not sb.db.en_oppgave(o["id"])["aktiv"]
+
+
+def test_engangsoppgave_krever_barn(sb):
+    with pytest.raises(Feil):
+        sb.lag_engang({"navn": "X", "barn": []})
