@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 0.6.0
+
+- Barnesiden passer på iPad og iPhone: hele skjermhøyden i Safari, trygg avstand til kanter og hakk, og kan legges på Hjem-skjermen som en egen app.
+- Velger øverst («Alle / barn 1 / barn 2») på nettbrett og mobil, husket per enhet. På mobil vises ett barn om gangen. `?barn=Navn` i adressen låser enheten til ett barn. Enheten viser bare feiringer for barnet den viser.
+- Aktive oppgaver «rister» litt innimellom, hver i sin egen takt.
+
 ## 0.5.4
 
 - Når et barn ikke har flere oppgaver igjen, fyller en stor «Alt ferdig!» med sol/måne og dagens stjerner hele feltet.

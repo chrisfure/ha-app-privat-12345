@@ -72,6 +72,12 @@ Barnesiden er bare for hjemmenettet. Ikke åpne porten mot internett. Porten (82
 
 Under **Innstillinger → Feiringslys** velger du lys som skal feire med, og når de skal feire: når et barn er ferdig med alle rutinene for morgenen/kvelden (standard, én gang per økt), eller ved hver stjerne. Da går de gjennom regnbuens farger i noen sekunder mens feiringen vises på skjermen – noen ganger likt, andre ganger «jager» fargene hverandre mellom lysene. Lysene tas et øyeblikksbilde av først og settes tilbake etterpå, også hvis de var av. I stille tid brukes lavere lysstyrke.
 
+## iPad og iPhone
+
+Barnesiden kan også brukes på nettbrett og mobil, f.eks. et iPad på badet. Åpne barnesidens adresse (samme som på veggskjermen, f.eks. `http://<ha-ip>:8210/`) i Safari på hjemmenettet, og velg **Del → Legg til på Hjem-skjerm**. Da åpnes den i fullskjerm som en egen app.
+
+Øverst er det en velger for hvilket barn enheten viser (huskes på enheten). På mobil vises ett barn om gangen. Vil du låse en enhet til ett barn, legg til `?barn=Navn` i adressen. Enheten viser bare feiringer for barnet den viser; stemmen kommer fortsatt fra høyttaleren som er valgt i innstillingene.
+
 ## Engangsoppgaver
 
 Øverst i **Oversikt** ligger **📸 Send en engangsoppgave til skjermen**. Ta et bilde (eller velg et), skriv hva som skal gjøres, og velg hvilke barn den gjelder for, hvor mange stjerner den gir, om en voksen må godkjenne og hvor lenge den gjelder (resten av dagen, 24 timer, 3 dager eller en uke).

@@ -222,3 +222,41 @@ body.fyll .naa.engang .bilde { flex: 1; min-height: 0; aspect-ratio: auto; max-h
 .ferdig-stjerne { width: min(7vh, 11vw); height: min(7vh, 11vw); animation: sprett .6s cubic-bezier(.2, 1.6, .4, 1) both; }
 .ferdig-flere { font-size: min(5vh, 8vw); font-weight: 900; color: var(--stjerne); }
 @keyframes ferdig-svev { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-1.5vh) rotate(4deg); } }
+
+/* Aktive oppgaver rister litt innimellom – subtilt, og ikke alle samtidig */
+.flis.aktiv { animation-name: rist; animation-iteration-count: infinite; animation-timing-function: ease-in-out; transform-origin: 50% 85%; }
+@keyframes rist {
+  0%, 86%, 100% { transform: rotate(0) scale(1); }
+  88% { transform: rotate(-2deg) scale(1.02); }
+  91% { transform: rotate(2deg) scale(1.02); }
+  94% { transform: rotate(-1.2deg) scale(1.01); }
+  97% { transform: rotate(.6deg) scale(1); }
+}
+.flis.aktiv:active { animation: none; transform: scale(.95); }
+@media (prefers-reduced-motion: reduce) { .flis.aktiv { animation: none; } }
+
+/* Velger for iPad/iPhone: hvem skal denne skjermen vise */
+.velger { display: flex; gap: 6px; background: rgba(255, 255, 255, .08); border-radius: 999px; padding: 4px; }
+.velg { font: 800 20px var(--font); color: var(--dempet); background: transparent; border: 0; border-radius: 999px; padding: 8px 16px; min-height: 44px; }
+.velg.på { background: #fff; color: #2b2150; }
+
+/* Mobil og nettbrett: hele høyden (også i Safari), trygg sone rundt kanter og hakk */
+@supports (height: 100dvh) { body.fyll #app { height: 100dvh; } }
+#app { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right));
+  padding-top: max(14px, env(safe-area-inset-top)); }
+body.fyll #app { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+@media (max-width: 700px) {
+  .topp { flex-wrap: wrap; gap: 8px; align-items: center; }
+  .okt { font-size: 24px; }
+  .klokke { font-size: 20px; }
+  .velg { font-size: 17px; padding: 6px 12px; }
+  .barn { border-width: 4px; border-radius: 24px; }
+  .barn-status { font-size: 18px; margin: 4px 2px 8px; }
+  .feiring-linje1 { font-size: 34px; }
+  .feiring-linje2 { font-size: 50px; }
+  .feiring-linje3 { font-size: 28px; }
+  .feiring-kort { border-radius: 28px; }
+  .toast { font-size: 18px; bottom: max(16px, env(safe-area-inset-bottom)); }
+  .temp-tall { font-size: 56px; min-width: 200px; }
+  .temp-knapp { width: 84px; height: 84px; font-size: 48px; }
+}

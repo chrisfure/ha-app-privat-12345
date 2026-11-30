@@ -4,14 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#14141c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Stjerneboka">
+  <link rel="apple-touch-icon" href="static/ikon.png">
   <title>Stjerneboka</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap">
-  <link rel="stylesheet" href="static/barn.css?v=0.5.4">
+  <link rel="stylesheet" href="static/barn.css?v=0.6.0">
 </head>
 <body>
   <main id="app">
     <header class="topp">
       <div class="okt" id="okt"></div>
+      <div class="velger" id="velger" hidden></div>
       <div class="klokke" id="klokke"></div>
     </header>
     <div id="barn"></div>
@@ -45,6 +51,6 @@
     <button id="toast-angre" hidden>Angre</button>
   </div>
 
-  <script src="static/barn.js?v=0.5.4"></script>
+  <script src="static/barn.js?v=0.6.0"></script>
 </body>
 </html>

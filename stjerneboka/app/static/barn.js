@@ -35,6 +35,29 @@
   const FARGEKODE = { rosa: "#ff5fa2", blaa: "#3d8bff", lilla: "#9b5de5", gronn: "#2ecc71", oransje: "#ff9f1c", gul: "#ffd23f" };
   const OKT_IKON = { morgen: "☀️", dag: "🌤️", kveld: "🌙" };
 
+  // Hvilket barn denne skjermen viser: ?barn=Navn i adressen, ellers valget i velgeren (huskes på enheten).
+  // Veggskjermen viser siden i en popup (iframe) og får ingen velger – der vises alle.
+  const iPopup = window.self !== window.top;
+  const fraAdresse = new URLSearchParams(location.search).get("barn");
+  let valgt = fraAdresse || "";
+  if (!fraAdresse && !iPopup) { try { valgt = localStorage.getItem("stjerneboka_barn") || ""; } catch (_) { valgt = ""; } }
+  const erValgt = (navn) => !valgt || valgt.toLowerCase() === String(navn).toLowerCase();
+
+  function tegnVelger() {
+    const v = $("velger");
+    const alle = (status?.barn || []).filter((b) => b.rutiner.length || b.hjelpe.length || (b.engang || []).length);
+    if (iPopup || fraAdresse || status?.barn.length < 2) { v.hidden = true; return; }
+    v.hidden = false;
+    // På mobil er det for trangt til begge barna samtidig: vis ett om gangen
+    const smal = window.innerWidth < 600;
+    if (smal && !valgt && status.barn.length) valgt = (alle[0] || status.barn[0]).navn;
+    const knapp = (navn, tekst) => el("button", { class: `velg${(valgt || "") === navn ? " på" : ""}`, type: "button",
+      onclick: () => { valgt = navn; try { localStorage.setItem("stjerneboka_barn", navn); } catch (_) { /* privat modus */ }
+        sistTegnet = ""; tegn(); } }, tekst);
+    v.replaceChildren(...(smal ? [] : [knapp("", "Alle")]), ...status.barn.map((b) => knapp(b.navn, `${b.emoji || ""} ${b.navn}`)));
+    if (!alle.length) v.hidden = true;
+  }
+
   let status = null;
   let sett = null;          // feiringer vi allerede har vist
   let opptatt = false;
@@ -67,6 +90,12 @@
     else if (o.fri && o.antall_i_dag) knapp.append(el("div", { class: "antall" }, `×${o.antall_i_dag}`));
     if (o.ferdig) knapp.append(stjerne("stor-stjerne"));
     if (o.venter) knapp.append(el("div", { class: "vent" }, "⏳ Venter på voksen"));
+    // Aktive oppgaver «rister» litt innimellom – hver flis i sin egen takt
+    if (!o.ferdig && !o.venter) {
+      knapp.classList.add("aktiv");
+      knapp.style.animationDelay = `${(Math.random() * 7).toFixed(2)}s`;
+      knapp.style.animationDuration = `${(6.5 + Math.random() * 2.5).toFixed(2)}s`;
+    }
     return knapp;
   }
 
@@ -156,7 +185,7 @@
       const n = g.children.length;
       if (!n) continue;
       const W = g.clientWidth, H = g.clientHeight, gap = 14;
-      const hoyde = (w) => { const f = Math.max(16, Math.min(38, w * 0.1)); return (w - 12) * 20 / 21 + 20 + 2.3 * f; };
+      const hoyde = (w) => { const f = Math.max(13, Math.min(38, w * 0.1)); return (w - 12) * 20 / 21 + 20 + 2.3 * f; };
       let best = { w: 0, c: 1 };
       for (let c = 1; c <= n; c++) {
         const r = Math.ceil(n / c);
@@ -168,7 +197,7 @@
       }
       const w = Math.floor(Math.min(best.w, 460));
       g.style.gridTemplateColumns = `repeat(${best.c}, ${w}px)`;
-      g.style.setProperty("--navn", `${Math.max(16, Math.min(38, w * 0.1))}px`);
+      g.style.setProperty("--navn", `${Math.max(13, Math.min(38, w * 0.1))}px`);
       g.style.setProperty("--emoji", `${Math.round(w * 0.55)}px`);
     }
   }
@@ -184,7 +213,8 @@
     $("okt").textContent = `${OKT_IKON[status.okt] || "⭐"} ${status.okt_navn}`;
     const boks = $("barn");
     boks.replaceChildren();
-    const synlige = status.barn.filter((b) => b.rutiner.length || b.hjelpe.length || (b.engang || []).length);
+    tegnVelger();
+    const synlige = status.barn.filter((b) => erValgt(b.navn) && (b.rutiner.length || b.hjelpe.length || (b.engang || []).length));
     $("tom").hidden = synlige.length > 0;
     for (const b of synlige) {
       if ((b.engang || []).length) { boks.append(engangDel(b)); continue; }
@@ -300,6 +330,7 @@
   }
 
   function feir(f) {
+    if (!erValgt(f.barn)) return;   // denne enheten viser et annet barn
     feirKo.push(f);
     if (!feirer) nesteFeiring();
   }
