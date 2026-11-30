@@ -746,6 +746,46 @@ class Stjerneboka:
                            "art": "stjerne" if r["status"] == "godkjent" else "venter", "tid": r["tid"]})
         return ut
 
+    def historikk(self, fra_dag: int = 0, antall_dager: int = 14, barn_id: int | None = None,
+                  t: datetime | None = None) -> dict:
+        """Registreringer gruppert per dag og økt, nyeste først. fra_dag=0 er i dag, 14 er to uker tilbake osv."""
+        t = t or naa()
+        i_dag = self.dag_start(t)
+        til = i_dag + timedelta(days=1 - fra_dag)
+        fra = til - timedelta(days=antall_dager)
+        barn = {b["id"]: b for b in self.db.barn()}
+        bilder = {o["id"]: o["bilde"] for o in self.db.oppgaver()}
+        dager: dict[str, dict] = {}
+        for r in self.db.registreringer(fra=til_iso(fra), til=til_iso(til), barn_id=barn_id):
+            b = barn.get(r["barn_id"])
+            if not b:
+                continue
+            rt = fra_iso(r["tid"])
+            ds = self.dag_start(rt)
+            nokkel = ds.date().isoformat()
+            dag = dager.setdefault(nokkel, {"dato": nokkel, "dager_siden": (i_dag - ds).days, "barn": {}, "okter": {}})
+            sum_b = dag["barn"].setdefault(b["id"], {"barn_id": b["id"], "navn": b["navn"], "farge": b["farge"],
+                                                    "emoji": b.get("emoji") or "", "stjerner": 0, "poeng": 0})
+            if r["status"] == "godkjent":
+                sum_b["stjerner"] += 1
+                sum_b["poeng"] += r["poeng"] if r["type"] != "rutine" else 0
+            okt = self.okt(rt)
+            dag["okter"].setdefault(okt, []).append({
+                "id": r["id"], "barn_id": b["id"], "barn": b["navn"], "farge": b["farge"], "oppgave": r["oppgave_navn"],
+                "bilde": bilder.get(r["oppgave_id"], "emoji:⭐"), "tid": r["tid"], "status": r["status"], "type": r["type"],
+                "poeng": r["poeng"], "kilde": r["kilde"], "av": r["av"], "ekstra": json.loads(r["ekstra"]) if r.get("ekstra") else None})
+        rekke = {"morgen": 0, "dag": 1, "kveld": 2}
+        ut = []
+        for nokkel in sorted(dager, reverse=True):
+            d = dager[nokkel]
+            d["barn"] = sorted(d["barn"].values(), key=lambda x: x["barn_id"])
+            d["okter"] = [{"okt": o, "navn": {"morgen": "Morgen", "dag": "Dag", "kveld": "Kveld"}[o],
+                           "registreringer": sorted(d["okter"][o], key=lambda x: x["tid"])}
+                          for o in sorted(d["okter"], key=lambda o: rekke.get(o, 9))]
+            ut.append(d)
+        return {"dager": ut, "fra_dag": fra_dag, "antall_dager": antall_dager,
+                "mer": bool(self.db.registreringer(til=til_iso(fra), barn_id=barn_id, grense=1))}
+
     def admin_oversikt(self, t: datetime | None = None) -> dict:
         t = t or naa()
         uke0 = self.uke_start(t)

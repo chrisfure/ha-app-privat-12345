@@ -248,3 +248,14 @@ def test_engangsoppgave_vises_alene_og_forsvinner_nar_gjort(sb):
 def test_engangsoppgave_krever_barn(sb):
     with pytest.raises(Feil):
         sb.lag_engang({"navn": "X", "barn": []})
+
+
+def test_historikk_grupperes_per_dag_og_okt(sb):
+    sb.registrer(sb.a, sb.tann, t=kl(1, 7))
+    sb.registrer(sb.a, sb.tann, t=kl(1, 19))
+    sb.registrer(sb.b, sb.tann, t=kl(2, 7))
+    h = sb.historikk(t=kl(2, 12))
+    assert [d["dager_siden"] for d in h["dager"]] == [0, 1]
+    assert [o["okt"] for o in h["dager"][1]["okter"]] == ["morgen", "kveld"]
+    assert h["dager"][1]["barn"][0]["stjerner"] == 2
+    assert len(sb.historikk(barn_id=sb.b, t=kl(2, 12))["dager"]) == 1

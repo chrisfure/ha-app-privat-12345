@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 0.7.0
+
+- Ny fane **Historikk**: dag for dag (I dag, I går, …) med sum per barn, delt i morgen/dag/kveld, og én rad per barn med små bilder og klokkeslett. Filter per barn, «Vis eldre» 14 dager av gangen, og trykk på et bilde for detaljer (tid, status, hvor det ble registrert, temperatur) og «Fjern».
+- Oversikt er ryddigere: den lange listen med siste registreringer er erstattet av en knapp til Historikk.
+
 ## 0.6.2
 
 - Trykker barnet på iPad eller mobil, åpnes barnesiden på veggskjermen og feiringen vises der også.

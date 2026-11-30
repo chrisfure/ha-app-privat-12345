@@ -120,6 +120,13 @@ def lag_admin(sb: Stjerneboka, ha: HAKobling, bildemappe: Path) -> web.Applicati
             "sensorer": list(sb.sensorer().keys()),
         }
 
+    @routes.get("/api/historikk")
+    @fanget
+    async def historikk(req):
+        q = req.query
+        barn = int(q["barn"]) if q.get("barn") else None
+        return web.json_response(sb.historikk(int(q.get("fra_dag", 0)), min(62, int(q.get("dager", 14))), barn))
+
     @routes.get("/api/alt")
     @fanget
     async def alt(req):

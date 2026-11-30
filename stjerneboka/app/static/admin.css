@@ -90,3 +90,24 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .engang-bilde { width: 100%; aspect-ratio: 4 / 3; border-radius: 14px; background: #f1edf8; display: flex; align-items: center;
   justify-content: center; overflow: hidden; margin-bottom: 8px; font-size: 56px; }
 .engang-bilde img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Historikk */
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+.chip { font: inherit; font-weight: 800; border: 1px solid #d9d2ea; background: #fff; color: #4a3f6b; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.chip.på { background: #4a3f6b; color: #fff; border-color: #4a3f6b; }
+.kort.dag { margin-bottom: 12px; }
+.dag-topp { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.dag-tittel { font-size: 18px; font-weight: 900; }
+.dag-sum { display: flex; gap: 10px; flex-wrap: wrap; font-size: 14px; font-weight: 800; color: #6b6188; }
+.okt-tittel { font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; color: #8a80a8; margin: 12px 0 6px; }
+.hist-rad { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid #f0ecf6; }
+.hist-navn { width: 78px; flex: none; font-weight: 800; display: flex; align-items: center; gap: 6px; padding-top: 14px; }
+.hist-liste { display: flex; gap: 8px; flex-wrap: wrap; }
+.hist { font: inherit; width: 74px; border: 0; background: #faf8fd; border-radius: 12px; padding: 5px 4px 4px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.hist .thumb { width: 44px; height: 44px; }
+.hist-navn2 { font-size: 11px; font-weight: 800; line-height: 1.1; text-align: center; max-width: 100%; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.hist-kl { font-size: 11px; color: #8a80a8; font-weight: 700; }
+.hist.venter { background: #fff6d6; }
+.hist.avvist { opacity: .45; }
