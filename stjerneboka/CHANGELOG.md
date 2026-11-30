@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.5.2
+
+- Oppgaver som er gjort (eller har nådd grensen for i dag) forsvinner fra skjermen. De kommer tilbake når de kan gjøres igjen.
+
 ## 0.5.1
 
 - Barnesiden viser igjen alle bildene like store som standard. «Én stor Nå og små Etterpå» kan velges under Innstillinger → Veggskjermen. Engangsoppgaver vises alene som før.

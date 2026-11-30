@@ -127,10 +127,13 @@
         el("div", { class: "barn-navn" }, `${b.emoji ? b.emoji + " " : ""}${b.navn}`),
         el("div", { class: "barn-stjerner" }, stjerne("stj"), String(b.stjerner_i_dag))),
       el("div", { class: `barn-status${b.alt_ferdig ? " ferdig" : ""}` }, statustekst));
-    if (b.rutiner.length) del.append(el("div", { class: "rutenett" }, b.rutiner.map((o) => flis(b, o))));
-    if (b.hjelpe.length) {
+    // Oppgaver som er brukt opp (gjort, eller nådd grensen for i dag) tas bort fra skjermen
+    const rutiner = b.rutiner.filter((o) => !o.ferdig);
+    const hjelpe = b.hjelpe.filter((o) => !o.ferdig);
+    if (rutiner.length) del.append(el("div", { class: "rutenett" }, rutiner.map((o) => flis(b, o))));
+    if (hjelpe.length) {
       del.append(el("div", { class: "seksjon" }, "💪 Hjelpe til"));
-      del.append(el("div", { class: "rutenett" }, b.hjelpe.map((o) => flis(b, o))));
+      del.append(el("div", { class: "rutenett" }, hjelpe.map((o) => flis(b, o))));
     }
     return del;
   }
