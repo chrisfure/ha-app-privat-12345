@@ -111,3 +111,15 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .hist-kl { font-size: 11px; color: #8a80a8; font-weight: 700; }
 .hist.venter { background: #fff6d6; }
 .hist.avvist { opacity: .45; }
+
+.sok-felt { width: 100%; font: inherit; font-size: 17px; padding: 12px 16px; border-radius: 14px; border: 1px solid #d9d2ea;
+  background: #fff; margin: 4px 0 10px; -webkit-appearance: none; }
+.sok-sum { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.sok-rad { font: inherit; width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 4px; border: 0; border-top: 1px solid #f0ecf6;
+  background: none; text-align: left; cursor: pointer; }
+.sok-kl { font-weight: 900; font-variant-numeric: tabular-nums; width: 46px; flex: none; }
+.sok-barn { font-weight: 800; width: 64px; flex: none; }
+.sok-oppg { flex: 1; color: #4a3f6b; }
+.sok-status { flex: none; }
+.sok-rad.venter { background: #fff6d6; }
+.sok-rad.avvist { opacity: .5; }

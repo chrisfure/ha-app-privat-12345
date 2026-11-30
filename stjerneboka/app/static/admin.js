@@ -145,7 +145,44 @@
   }
 
   // ------------------------------------------------------------ historikk
-  const H = { barn: "", dager: [], fra_dag: 0, mer: false, laster: false, hentet: false };
+  const H = { barn: "", dager: [], fra_dag: 0, mer: false, laster: false, hentet: false, q: "", sok: null };
+  let sokTimer = null;
+
+  async function hentSok() {
+    if (!H.q.trim()) { H.sok = null; tegnHistorikk(); return; }
+    try {
+      H.sok = await api("GET", `api/sok?q=${encodeURIComponent(H.q)}${H.barn ? `&barn=${H.barn}` : ""}`);
+    } catch (e) { toast(e.message); }
+    if (fane === "historikk") tegnSok();
+  }
+
+  // Søkeresultat: alle treff gruppert per dag, med klokkeslett og barn
+  function tegnSok() {
+    const ut = $("hist-innhold");
+    if (!ut) return;
+    ut.replaceChildren();
+    const s = H.sok;
+    if (!s) return;
+    if (!s.antall) { ut.append(el("div", { class: "kort" }, el("div", { class: "tom" }, `Ingen treff på «${H.q}».`))); return; }
+    ut.append(el("div", { class: "kort sok-sum" },
+      el("div", { class: "dag-tittel" }, `${s.antall} ${s.antall === 1 ? "gang" : "ganger"}`),
+      el("div", { class: "dag-sum" }, s.per_barn.map((b) => el("span", {}, `${b.emoji} ${b.navn}: ${b.antall}`)))));
+    let dag = null, kort = null;
+    for (const r of s.treff) {
+      if (r.dato !== dag) {
+        dag = r.dato;
+        kort = el("div", { class: "kort dag" }, el("div", { class: "dag-topp" }, el("div", { class: "dag-tittel" }, dagTittel(r))));
+        ut.append(kort);
+      }
+      kort.append(el("button", { class: `sok-rad ${r.status}`, onclick: () => regDialog(r) },
+        el("span", { class: "sok-kl" }, kl(r.tid)),
+        el("span", { class: `prikk farge-${r.farge}` }),
+        el("span", { class: "sok-barn" }, r.barn),
+        el("span", { class: "sok-oppg" }, r.oppgave),
+        el("span", { class: "sok-status" }, r.status === "venter" ? "⏳" : r.status === "avvist" ? "✕" : `${OKT_IKON[r.okt] || ""}`)));
+    }
+    if (s.treff.length < s.antall) ut.append(el("p", { class: "hint" }, `Viser de ${s.treff.length} nyeste.`));
+  }
   const OKT_IKON = { morgen: "☀️", dag: "🌤️", kveld: "🌙" };
   const KILDE = { skjerm: "🖥️ skjermen", kort: "🏷️ NFC-kort", ha: "🏠 Home Assistant", admin: "👤 voksen" };
 
@@ -187,14 +224,34 @@
       } }, "Fjern"), avbryt("Lukk")]);
   }
 
+  function fokusSok() {
+    const s = document.querySelector(".sok-felt");
+    if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+  }
+
   function tegnHistorikk() {
+    // Ikke tegn på nytt mens noen skriver i søkefeltet (den automatiske oppdateringen hvert 15. sekund)
+    if (document.activeElement && document.activeElement.classList.contains("sok-felt") && $("f-historikk").contains(document.activeElement)) {
+      if (H.sok) tegnSok();
+      return;
+    }
     const f = $("f-historikk");
     if (!H.hentet && !H.laster) { hentHistorikk(true); }
     const aktive = D.barn.filter((b) => b.aktiv);
-    const chip = (id, tekst) => el("button", { class: `chip${H.barn === id ? " på" : ""}`, onclick: () => { H.barn = id; hentHistorikk(true); tegnHistorikk(); } }, tekst);
-    f.replaceChildren(el("div", { class: "chips" }, chip("", "Alle"), ...aktive.map((b) => chip(String(b.id), `${b.emoji || ""} ${b.navn}`))));
+    const chip = (id, tekst) => el("button", { class: `chip${H.barn === id ? " på" : ""}`, onclick: () => {
+      H.barn = id; if (H.q.trim()) hentSok(); else hentHistorikk(true); tegnHistorikk(); } }, tekst);
+    const sokFelt = el("input", { type: "search", class: "sok-felt", value: H.q, placeholder: "🔍 Søk, f.eks. do eller tannpuss",
+      autocomplete: "off", enterkeyhint: "search" });
+    sokFelt.addEventListener("input", () => {
+      H.q = sokFelt.value;
+      clearTimeout(sokTimer);
+      sokTimer = setTimeout(() => { if (!H.q.trim()) { H.sok = null; tegnHistorikk(); fokusSok(); } else hentSok(); }, 250);
+    });
+    const innhold = el("div", { id: "hist-innhold" });
+    f.replaceChildren(sokFelt, el("div", { class: "chips" }, chip("", "Alle"), ...aktive.map((b) => chip(String(b.id), `${b.emoji || ""} ${b.navn}`))), innhold);
+    if (H.q.trim()) { if (H.sok) tegnSok(); return; }
     if (!H.dager.length) {
-      f.append(el("div", { class: "kort" }, el("div", { class: "tom" }, H.laster ? "Henter …" : "Ingen registreringer i denne perioden.")));
+      innhold.append(el("div", { class: "kort" }, el("div", { class: "tom" }, H.laster ? "Henter …" : "Ingen registreringer i denne perioden.")));
     }
     for (const d of H.dager) {
       const kort = el("div", { class: "kort dag" },
@@ -221,9 +278,9 @@
               el("div", { class: "hist-kl" }, `${kl(r.tid)}${r.status === "venter" ? " ⏳" : r.status === "avvist" ? " ✕" : ""}`))))));
         }
       }
-      f.append(kort);
+      innhold.append(kort);
     }
-    if (H.mer) f.append(el("div", { class: "rad", style: "justify-content:center;margin:12px 0" },
+    if (H.mer) innhold.append(el("div", { class: "rad", style: "justify-content:center;margin:12px 0" },
       el("button", { class: "knapp", onclick: () => hentHistorikk(false) }, H.laster ? "Henter …" : "Vis eldre (14 dager til)")));
   }
 

@@ -786,6 +786,37 @@ class Stjerneboka:
         return {"dager": ut, "fra_dag": fra_dag, "antall_dager": antall_dager,
                 "mer": bool(self.db.registreringer(til=til_iso(fra), barn_id=barn_id, grense=1))}
 
+    def sok(self, q: str, barn_id: int | None = None, grense: int = 500, t: datetime | None = None) -> dict:
+        """Søk i all historikk etter oppgavenavn. Treffer ord som begynner med søket («do» → «Gå på do»)."""
+        t = t or naa()
+        q = (q or "").strip().lower()
+        if not q:
+            return {"treff": [], "antall": 0, "per_barn": []}
+        ord_ = q.split()
+        barn = {b["id"]: b for b in self.db.barn()}
+        bilder = {o["id"]: o["bilde"] for o in self.db.oppgaver()}
+        i_dag = self.dag_start(t)
+        treff = []
+        for r in self.db.registreringer(barn_id=barn_id):
+            navn = (r["oppgave_navn"] or "").lower()
+            deler = re.findall(r"\w+", navn)
+            if not all(any(d.startswith(o) for d in deler) or (len(o) > 2 and o in navn) for o in ord_):
+                continue
+            b = barn.get(r["barn_id"])
+            if not b:
+                continue
+            ds = self.dag_start(fra_iso(r["tid"]))
+            treff.append({"id": r["id"], "barn_id": b["id"], "barn": b["navn"], "farge": b["farge"], "emoji": b.get("emoji") or "",
+                          "oppgave": r["oppgave_navn"], "bilde": bilder.get(r["oppgave_id"], "emoji:⭐"), "tid": r["tid"],
+                          "status": r["status"], "type": r["type"], "poeng": r["poeng"], "kilde": r["kilde"], "av": r["av"],
+                          "okt": self.okt(fra_iso(r["tid"])), "dato": ds.date().isoformat(), "dager_siden": (i_dag - ds).days,
+                          "ekstra": json.loads(r["ekstra"]) if r.get("ekstra") else None})
+        per_barn = {}
+        for x in treff:
+            if x["status"] == "godkjent":
+                per_barn.setdefault(x["barn_id"], {"navn": x["barn"], "farge": x["farge"], "emoji": x["emoji"], "antall": 0})["antall"] += 1
+        return {"treff": treff[:grense], "antall": len(treff), "per_barn": [per_barn[i] for i in barn if i in per_barn]}
+
     def admin_oversikt(self, t: datetime | None = None) -> dict:
         t = t or naa()
         uke0 = self.uke_start(t)

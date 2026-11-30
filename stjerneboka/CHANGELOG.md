@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.7.1
+
+- Søk i Historikk: skriv f.eks. «do» og få alle ganger med dato og klokkeslett, for valgt barn eller alle, med antall per barn. Søket treffer ord som begynner med det du skriver, i hele historikken.
+
 ## 0.7.0
 
 - Ny fane **Historikk**: dag for dag (I dag, I går, …) med sum per barn, delt i morgen/dag/kveld, og én rad per barn med små bilder og klokkeslett. Filter per barn, «Vis eldre» 14 dager av gangen, og trykk på et bilde for detaljer (tid, status, hvor det ble registrert, temperatur) og «Fjern».
