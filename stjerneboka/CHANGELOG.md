@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 0.5.3
+
+- Hvert barn får like stor del av skjermen hele tiden (halvparten hver med to barn), og bildene blir større jo færre oppgaver som er igjen.
+- Hjelpeoppgaver ligger i samme rutenett, med stiplet kant og stjerner i hjørnet.
+
 ## 0.5.2
 
 - Oppgaver som er gjort (eller har nådd grensen for i dag) forsvinner fra skjermen. De kommer tilbake når de kan gjøres igjen.

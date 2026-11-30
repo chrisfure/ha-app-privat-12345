@@ -128,15 +128,39 @@
         el("div", { class: "barn-stjerner" }, stjerne("stj"), String(b.stjerner_i_dag))),
       el("div", { class: `barn-status${b.alt_ferdig ? " ferdig" : ""}` }, statustekst));
     // Oppgaver som er brukt opp (gjort, eller nådd grensen for i dag) tas bort fra skjermen
-    const rutiner = b.rutiner.filter((o) => !o.ferdig);
-    const hjelpe = b.hjelpe.filter((o) => !o.ferdig);
-    if (rutiner.length) del.append(el("div", { class: "rutenett" }, rutiner.map((o) => flis(b, o))));
-    if (hjelpe.length) {
-      del.append(el("div", { class: "seksjon" }, "💪 Hjelpe til"));
-      del.append(el("div", { class: "rutenett" }, hjelpe.map((o) => flis(b, o))));
-    }
+    // Alt i ett rutenett som fyller barnets halvdel; hjelpeoppgaver får stiplet kant
+    const fliser = [...b.rutiner.filter((o) => !o.ferdig).map((o) => flis(b, o)),
+      ...b.hjelpe.filter((o) => !o.ferdig).map((o) => { const f = flis(b, o); f.classList.add("hjelp"); return f; })];
+    if (fliser.length) del.append(el("div", { class: "rutenett fyll" }, fliser));
     return del;
   }
+
+  // Finn største flisstørrelse som får plass: prøv alle antall kolonner og velg den som gir størst bilder
+  function tilpass() {
+    const fyll = status && status.visning !== "na_etterpa";
+    document.body.classList.toggle("fyll", !!fyll);
+    if (!fyll) return;
+    for (const g of document.querySelectorAll(".rutenett.fyll")) {
+      const n = g.children.length;
+      if (!n) continue;
+      const W = g.clientWidth, H = g.clientHeight, gap = 14;
+      const hoyde = (w) => { const f = Math.max(16, Math.min(38, w * 0.1)); return (w - 12) * 20 / 21 + 20 + 2.3 * f; };
+      let best = { w: 0, c: 1 };
+      for (let c = 1; c <= n; c++) {
+        const r = Math.ceil(n / c);
+        let lo = 0, hi = (W - gap * (c - 1)) / c;
+        const radH = (H - gap * (r - 1)) / r;
+        if (hoyde(hi) > radH) { for (let i = 0; i < 25; i++) { const m = (lo + hi) / 2; if (hoyde(m) > radH) hi = m; else lo = m; } hi = lo; }
+        const w = hi;
+        if (w > best.w) best = { w, c };
+      }
+      const w = Math.floor(Math.min(best.w, 460));
+      g.style.gridTemplateColumns = `repeat(${best.c}, ${w}px)`;
+      g.style.setProperty("--navn", `${Math.max(16, Math.min(38, w * 0.1))}px`);
+      g.style.setProperty("--emoji", `${Math.round(w * 0.55)}px`);
+    }
+  }
+  window.addEventListener("resize", () => tilpass());
 
   let sistTegnet = "";
   function tegn() {
@@ -190,6 +214,7 @@
       }
       boks.append(del);
     }
+    requestAnimationFrame(tilpass);
   }
 
   function toast(tekst, angreId) {

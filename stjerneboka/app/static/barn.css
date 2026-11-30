@@ -199,3 +199,15 @@ body { overflow-x: hidden; }
 .engang-stjerne { width: 54px; height: 54px; }
 .engang-vent { width: 100%; font-size: 26px; font-weight: 900; color: #6b6188; }
 .naa.engang.venter { background: #eae6f5; animation: none; }
+
+/* Rutenett som fyller skjermen: hvert barn får like stor del, flisene skaleres etter hvor mange som er igjen */
+body.fyll #app { height: 100vh; display: flex; flex-direction: column; box-sizing: border-box; padding-bottom: 14px; }
+body.fyll #barn { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
+body.fyll .barn { flex: 1 1 0; min-height: 0; margin: 0; display: flex; flex-direction: column; overflow: hidden; }
+body.fyll .rutenett.fyll { flex: 1; min-height: 0; align-content: center; justify-content: center; }
+body.fyll .flis .navn { font-size: var(--navn, 21px); }
+body.fyll .flis .bilde .emoji { font-size: var(--emoji, 92px); }
+.flis.hjelp { outline: 4px dashed rgba(255, 255, 255, .55); outline-offset: 3px; }
+body.fyll .plan-naa { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+body.fyll .plan-naa .naa.engang { flex: 1; min-height: 0; }
+body.fyll .naa.engang .bilde { flex: 1; min-height: 0; aspect-ratio: auto; max-height: none; }
