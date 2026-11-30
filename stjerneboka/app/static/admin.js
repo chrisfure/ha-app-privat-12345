@@ -574,6 +574,12 @@
       el("p", { class: "hint", style: "margin-top:0" }, "Barnesiden ligger på ", el("a", { href: barneUrl(), target: "_blank" }, barneUrl()),
         " (bare på hjemmenettet). Med Browser Mod kan appen åpne den på veggskjermen når et kort skannes."),
       el("label", { class: "felt" }, "Adressen til barnesiden", inn("barneside_url", { placeholder: barneUrl() })),
+      el("label", { class: "felt" }, "Hvordan oppgavene vises", (() => {
+        const s = el("select", {}, [["rutenett", "Alle bildene like store"], ["na_etterpa", "Én stor «Nå» og små «Etterpå»"]]
+          .map(([k, v]) => el("option", { value: k, selected: (I.visning || "rutenett") === k }, v)));
+        s.onchange = () => { I.visning = s.value; };
+        return s;
+      })()),
       el("label", { class: "felt" }, "Browser Mod-ID for veggskjermen", inn("skjerm_browser", { placeholder: "browser_mod_xxxx_xxxx" })),
       el("div", { class: "valg" }, sjekk("vis_ved_kort", "Åpne barnesiden når et kort skannes")),
       el("label", { class: "felt" }, "Sekunder barna kan angre et trykk", inn("angre_sekunder", { type: "number", min: 0, max: 600, style: "width:100px" })),

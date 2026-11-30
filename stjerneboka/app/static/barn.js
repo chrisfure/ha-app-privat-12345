@@ -118,6 +118,23 @@
     return del;
   }
 
+  // Alle bildene like store, ferdige får stor stjerne
+  function rutenettDel(b) {
+    const statustekst = b.alt_ferdig ? "🌟 Alt ferdig – bra jobba!"
+      : b.mangler.length ? `👉 Igjen: ${b.mangler.join(", ").toLowerCase()}` : "💪 Vil du hjelpe til?";
+    const del = el("section", { class: `barn farge-${b.farge}` },
+      el("div", { class: "barn-topp" },
+        el("div", { class: "barn-navn" }, `${b.emoji ? b.emoji + " " : ""}${b.navn}`),
+        el("div", { class: "barn-stjerner" }, stjerne("stj"), String(b.stjerner_i_dag))),
+      el("div", { class: `barn-status${b.alt_ferdig ? " ferdig" : ""}` }, statustekst));
+    if (b.rutiner.length) del.append(el("div", { class: "rutenett" }, b.rutiner.map((o) => flis(b, o))));
+    if (b.hjelpe.length) {
+      del.append(el("div", { class: "seksjon" }, "💪 Hjelpe til"));
+      del.append(el("div", { class: "rutenett" }, b.hjelpe.map((o) => flis(b, o))));
+    }
+    return del;
+  }
+
   let sistTegnet = "";
   function tegn() {
     if (!status) return;
@@ -132,6 +149,7 @@
     $("tom").hidden = synlige.length > 0;
     for (const b of synlige) {
       if ((b.engang || []).length) { boks.append(engangDel(b)); continue; }
+      if (status.visning !== "na_etterpa") { boks.append(rutenettDel(b)); continue; }
       const del = el("section", { class: `barn farge-${b.farge}` },
         el("div", { class: "barn-topp" },
           el("div", { class: "barn-navn" }, `${b.emoji ? b.emoji + " " : ""}${b.navn}`),

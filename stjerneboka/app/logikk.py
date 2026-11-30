@@ -36,6 +36,7 @@ STANDARD = {
     "lyd_aktiv": "1", "lydmetode": "music_assistant", "hoyttaler": "", "tts": "",
     "volum_dag": "45", "volum_kveld": "30", "stille_fra": "19:00", "stille_til": "07:00", "fanfare_url": "",
     "skjerm_browser": "", "barneside_url": "", "vis_ved_kort": "1",
+    "visning": "rutenett",   # rutenett = alle bildene like store | na_etterpa = én stor «Nå» + små «Etterpå»
     "varsle_tjeneste": "", "angre_sekunder": "120", "musikk_hoyttaler": "",
     "feiringslys_aktiv": "0", "feiringslys": "", "feiringslys_styrke": "90", "feiringslys_styrke_stille": "45",
     "feiringslys_nar": "alt_ferdig",
@@ -707,7 +708,8 @@ class Stjerneboka:
                        "rutiner": na, "hjelpe": hjelpe, "mangler": mangler, "engang": engang,
                        "alt_ferdig": bool(na) and not mangler})
         return {"okt": okt, "okt_navn": OKT_NAVN[okt], "barn": ut, "ukepenger": self.ukepenger,
-                "naa": til_iso(t), "feiringer": self.feiringer(t)}
+                "naa": til_iso(t), "feiringer": self.feiringer(t),
+                "visning": "na_etterpa" if self.inn.get("visning") == "na_etterpa" else "rutenett"}
 
     def fullforte_okt(self, r: dict, t: datetime | None = None) -> str | None:
         """Nøkkel for økta hvis denne godkjente rutinen gjorde barnet ferdig med alle rutinene nå, ellers None."""

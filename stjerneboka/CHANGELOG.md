@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.5.1
+
+- Barnesiden viser igjen alle bildene like store som standard. «Én stor Nå og små Etterpå» kan velges under Innstillinger → Veggskjermen. Engangsoppgaver vises alene som før.
+
 ## 0.5.0
 
 - Engangsoppgaver: ta et bilde med mobilen, skriv hva som skal gjøres, velg barn, stjerner og hvor lenge den gjelder. Oppgaven vises alene på skjermen for de valgte barna til den er gjort (eller utløper), og skjermen åpnes med en beskjed på høyttaleren.
