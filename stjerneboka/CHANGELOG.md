@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.5.4
+
+- Når et barn ikke har flere oppgaver igjen, fyller en stor «Alt ferdig!» med sol/måne og dagens stjerner hele feltet.
+
 ## 0.5.3
 
 - Hvert barn får like stor del av skjermen hele tiden (halvparten hver med to barn), og bildene blir større jo færre oppgaver som er igjen.

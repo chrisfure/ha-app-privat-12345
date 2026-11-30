@@ -132,6 +132,18 @@
     const fliser = [...b.rutiner.filter((o) => !o.ferdig).map((o) => flis(b, o)),
       ...b.hjelpe.filter((o) => !o.ferdig).map((o) => { const f = flis(b, o); f.classList.add("hjelp"); return f; })];
     if (fliser.length) del.append(el("div", { class: "rutenett fyll" }, fliser));
+    else {
+      // Ingenting igjen: stor feiring som fyller hele feltet
+      del.querySelector(".barn-status").hidden = true;
+      const n = Math.max(0, b.stjerner_i_dag || 0);
+      del.append(el("div", { class: "ferdig-flate" },
+        el("div", { class: "ferdig-ikon-stor" }, b.alt_ferdig ? (OKT_IKON[status.okt] || "🌟") : "😊"),
+        el("div", { class: "ferdig-tittel" }, b.alt_ferdig ? "Alt ferdig!" : "Ingenting å gjøre nå"),
+        el("div", { class: "ferdig-under" }, b.alt_ferdig ? `Bra jobba, ${b.navn}!` : "Kom tilbake litt senere"),
+        n ? el("div", { class: "ferdig-stjerner" }, Array.from({ length: Math.min(n, 10) }, (_, i) => {
+          const st = stjerne("ferdig-stjerne"); st.style.animationDelay = `${i * 0.12}s`; return st; }),
+          n > 10 ? el("span", { class: "ferdig-flere" }, `+${n - 10}`) : null) : null));
+    }
     return del;
   }
 
