@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 0.6.2
+
+- Trykker barnet på iPad eller mobil, åpnes barnesiden på veggskjermen og feiringen vises der også.
+- En nettopp åpnet barneside viser helt ferske feiringer (også etter NFC-kort), og ingen feiring vises to ganger på samme skjerm.
+
 ## 0.6.1
 
 - På nettbrett vises barna side om side (veggskjermen viser dem fortsatt over hverandre).

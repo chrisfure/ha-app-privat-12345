@@ -738,11 +738,12 @@ class Stjerneboka:
             bilde = bilder.get(r["oppgave_id"], "emoji:⭐")
             if r["status"] == "godkjent" and r["behandlet_tid"] and r["behandlet_tid"] >= fra:
                 ut.append({"nokkel": f"{r['id']}-g", "barn": b["navn"], "farge": b["farge"],
-                           "tekst": r["oppgave_navn"], "poeng": r["poeng"], "art": "godkjent", "bilde": bilde})
+                           "tekst": r["oppgave_navn"], "poeng": r["poeng"], "art": "godkjent", "bilde": bilde,
+                           "tid": r["behandlet_tid"]})
             elif r["tid"] >= fra and r["status"] in ("godkjent", "venter"):
                 ut.append({"nokkel": f"{r['id']}-{r['status'][0]}", "barn": b["navn"], "farge": b["farge"],
                            "tekst": r["oppgave_navn"], "poeng": r["poeng"], "bilde": bilde,
-                           "art": "stjerne" if r["status"] == "godkjent" else "venter"})
+                           "art": "stjerne" if r["status"] == "godkjent" else "venter", "tid": r["tid"]})
         return ut
 
     def admin_oversikt(self, t: datetime | None = None) -> dict:

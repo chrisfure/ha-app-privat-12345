@@ -314,12 +314,13 @@
     }
     opptatt = true;
     try {
-      const res = await api("api/registrer", { barn_id: barn.id, oppgave_id: o.id, temperatur });
+      const res = await api("api/registrer", { barn_id: barn.id, oppgave_id: o.id, temperatur, enhet: iPopup ? "veggskjerm" : "enhet" });
       status = res.status;
       // Vis feiringen med en gang (og ikke en gang til når den dukker opp i statusen)
       const r = res.registrering;
       if (!sett) sett = new Set();
       sett.add(`${r.id}-${r.status[0]}`);
+      huskSett();
       tegn();
       feir({ barn: barn.navn, farge: barn.farge, tekst: o.navn, poeng: o.poeng, bilde: o.bilde, art: r.status === "venter" ? "venter" : "stjerne" });
       setTimeout(() => toast(r.status === "venter" ? "Nå må en voksen sjekke ⏳" : `${o.navn} ⭐`, r.id), 3400);
@@ -435,10 +436,23 @@
     setTimeout(() => { boks.hidden = true; effekt.replaceChildren(); nesteFeiring(); }, 3400);
   }
 
+  // Feiringer som allerede er vist på denne enheten huskes, så de ikke vises to ganger om siden lastes på nytt
+  function huskSett() {
+    try { localStorage.setItem("stjerneboka_sett", JSON.stringify([...sett].slice(-60))); } catch (_) { /* ok */ }
+  }
   function marker() {
     if (!status) return;
-    if (!sett) sett = new Set();
-    for (const f of status.feiringer || []) sett.add(f.nokkel);
+    if (!sett) {
+      sett = new Set();
+      try { for (const k of JSON.parse(localStorage.getItem("stjerneboka_sett") || "[]")) sett.add(k); } catch (_) { /* ok */ }
+    }
+    const naa = Date.parse(status.naa);
+    for (const f of status.feiringer || []) {
+      // Helt ferske feiringer (f.eks. fra iPaden, som åpnet skjermen) vises også når siden nettopp er åpnet
+      if (!sett.has(f.nokkel) && f.tid && naa - Date.parse(f.tid) < 12000) { sett.add(f.nokkel); feir(f); }
+      else sett.add(f.nokkel);
+    }
+    huskSett();
   }
 
   async function oppdater() {
@@ -448,7 +462,7 @@
       if (forste) { status = ny; marker(); }
       else {
         for (const f of ny.feiringer || []) {
-          if (!sett.has(f.nokkel)) { sett.add(f.nokkel); feir(f); }
+          if (!sett.has(f.nokkel)) { sett.add(f.nokkel); huskSett(); feir(f); }
         }
         status = ny;
       }

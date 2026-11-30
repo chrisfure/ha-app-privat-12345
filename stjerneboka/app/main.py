@@ -79,8 +79,12 @@ def lag_barneside(sb: Stjerneboka, bildemappe: Path) -> web.Application:
     @fanget
     async def registrer(req):
         d = await req.json()
-        res = sb.registrer(int(d["barn_id"]), int(d["oppgave_id"]), kilde="skjerm", av="Veggskjermen",
-                           temperatur=d.get("temperatur"))
+        vegg = d.get("enhet", "veggskjerm") == "veggskjerm"
+        res = sb.registrer(int(d["barn_id"]), int(d["oppgave_id"]), kilde="skjerm",
+                           av="Veggskjermen" if vegg else "Nettbrett/mobil", temperatur=d.get("temperatur"))
+        if not vegg and res.get("registrering"):
+            # Trykket på iPad/mobil: åpne barnesiden på veggskjermen så feiringen vises i gangen også
+            asyncio.create_task(ha.vis_skjerm())
         return web.json_response({**res, "status": sb.barnevisning()})
 
     @routes.post("/api/angre")
