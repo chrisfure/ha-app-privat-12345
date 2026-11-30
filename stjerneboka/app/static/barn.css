@@ -260,3 +260,8 @@ body.fyll #app { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
   .temp-tall { font-size: 56px; min-width: 200px; }
   .temp-knapp { width: 84px; height: 84px; font-size: 48px; }
 }
+
+/* Side om side på nettbrett */
+body.fyll.side #barn { flex-direction: row; }
+body.fyll.side .barn { flex: 1 1 0; min-width: 0; }
+body.fyll.side .barn-status { font-size: 18px; }

@@ -180,6 +180,8 @@
   function tilpass() {
     const fyll = status && status.visning !== "na_etterpa";
     document.body.classList.toggle("fyll", !!fyll);
+    // Nettbrett (ikke veggskjermen): barna side om side i stedet for over hverandre
+    document.body.classList.toggle("side", !iPopup && window.innerWidth >= 600);
     if (!fyll) return;
     for (const g of document.querySelectorAll(".rutenett.fyll")) {
       const n = g.children.length;

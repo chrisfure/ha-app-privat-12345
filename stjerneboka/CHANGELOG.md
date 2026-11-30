@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.6.1
+
+- På nettbrett vises barna side om side (veggskjermen viser dem fortsatt over hverandre).
+
 ## 0.6.0
 
 - Barnesiden passer på iPad og iPhone: hele skjermhøyden i Safari, trygg avstand til kanter og hakk, og kan legges på Hjem-skjermen som en egen app.
