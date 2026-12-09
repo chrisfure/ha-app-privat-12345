@@ -33,7 +33,7 @@ PLASTERBOKA_HVA = ("legemiddel", "temperatur", "notat")
 STANDARD = {
     "morgen_fra": "04:00", "dag_fra": "12:00", "kveld_fra": "16:00",
     "ukepenger_aktiv": "0", "kr_per_poeng": "2",
-    "lyd_aktiv": "1", "lydmetode": "music_assistant", "hoyttaler": "", "tts": "",
+    "lyd_aktiv": "1", "lydmetode": "music_assistant", "hoyttaler": "", "tts": "", "tts_sprak": "no",
     "volum_dag": "45", "volum_kveld": "30", "stille_fra": "19:00", "stille_til": "07:00", "fanfare_url": "",
     "skjerm_browser": "", "barneside_url": "", "vis_ved_kort": "1",
     "visning": "rutenett",   # rutenett = alle bildene like store | na_etterpa = én stor «Nå» + små «Etterpå»
@@ -154,7 +154,7 @@ class Stjerneboka:
                 raise Feil("Lysfeiringen kan vare fra 2 til 60 sekunder")
             ok["feiringslys_sekunder"] = f"{sek:g}"
         if ok.get("tts") and not ok["tts"].startswith("tts."):
-            raise Feil("Talemotoren må være en tts-enhet")
+            raise Feil("Talemotoren må være en tts-enhet eller en tts-tjeneste (f.eks. tts.google_translate_say)")
         for t in [x.strip() for x in (ok.get("varsle_tjeneste") or "").split(",") if x.strip()]:
             if not t.startswith("notify."):
                 raise Feil("Varsling må være notify-tjenester, f.eks. notify.mobile_app_telefon")

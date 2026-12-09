@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.7.2
+
+- Talemotoren kan også være en eldre tts-tjeneste som slutter på `_say` (f.eks. `tts.google_translate_say`), med eget språkvalg (standard «no»).
+
 ## 0.7.1
 
 - Søk i Historikk: skriv f.eks. «do» og få alle ganger med dato og klokkeslett, for valgt barn eller alle, med antall per barn. Søket treffer ord som begynner med det du skriver, i hele historikken.

@@ -101,6 +101,11 @@ class HAKobling:
         if inn.get("lyd_aktiv") != "1" or not inn.get("hoyttaler"):
             return False
         volum = int(float(inn.get("volum_kveld" if self.sb.i_stilletid() else "volum_dag") or 40))
+        tts = (inn.get("tts") or "").strip()
+        if tts.endswith("_say"):
+            # Eldre tts-tjeneste, f.eks. tts.google_translate_say – sendes rett til høyttaleren med valgt språk
+            return await self.tjeneste("tts", tts.split(".", 1)[1], {
+                "entity_id": inn["hoyttaler"], "message": melding, "language": inn.get("tts_sprak") or "no"})
         if inn.get("lydmetode") == "music_assistant":
             data = {"entity_id": inn["hoyttaler"], "message": melding, "use_pre_announce": fanfare,
                     "announce_volume": max(1, min(100, volum))}
