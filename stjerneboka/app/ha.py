@@ -256,6 +256,10 @@ class HAKobling:
                 await self._be_om_godkjenning(d)
             if hva in ("godkjent", "avvist"):
                 await self._fjern_varsel(r["id"])
+        elif hva == "hoppet":
+            # Oppgave fjernet for i dag: ingen stemme eller stjerne, men kan gjøre barnet ferdig med økta
+            if self.sb.inn.get("feiringslys_nar") != "hver_stjerne":
+                self._kanskje_feiringslys(d.get("registrering") or {})
         elif hva == "vis_skjerm":
             await self.vis_skjerm()
         elif hva == "musikk":

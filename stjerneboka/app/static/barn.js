@@ -92,6 +92,11 @@
     if (o.venter) knapp.append(el("div", { class: "vent" }, "⏳ Venter på voksen"));
     // Aktive oppgaver «rister» litt innimellom – hver flis i sin egen takt
     if (!o.ferdig && !o.venter) {
+      // Lite kryss: fjern oppgaven for i dag (gir ingen stjerne, men stopper ikke feiringen)
+      knapp.append(el("span", { class: "hopp", role: "button", "aria-label": "Fjern for i dag", onclick: (e) => {
+        e.stopPropagation();
+        hoppOver(barn, o);
+      } }, "✕"));
       knapp.classList.add("aktiv");
       knapp.style.animationDelay = `${(Math.random() * 7).toFixed(2)}s`;
       knapp.style.animationDuration = `${(6.5 + Math.random() * 2.5).toFixed(2)}s`;
@@ -154,6 +159,7 @@
     const del = el("section", { class: `barn farge-${b.farge}` },
       el("div", { class: "barn-topp" },
         el("div", { class: "barn-navn" }, `${b.emoji ? b.emoji + " " : ""}${b.navn}`),
+        gjortStripe(b),
         el("div", { class: "barn-stjerner" }, stjerne("stj"), String(b.stjerner_i_dag))),
       el("div", { class: `barn-status${b.alt_ferdig ? " ferdig" : ""}` }, statustekst));
     // Oppgaver som er brukt opp (gjort, eller nådd grensen for i dag) tas bort fra skjermen
@@ -273,6 +279,46 @@
     $("toast").hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { $("toast").hidden = true; }, angreId ? 9000 : 4500);
+  }
+
+  /** Enkelt ja/nei-spørsmål med bilde, store knapper. Gir true/false. */
+  function sporsmal(barn, bilde, tekst, ja, nei = "Nei") {
+    return new Promise((ferdig) => {
+      const lukk = (v) => { boks.remove(); ferdig(v); };
+      const boks = el("div", { class: `temp-velger farge-${barn.farge}`, onclick: (e) => { if (e.target === boks) lukk(false); } },
+        el("div", { class: "temp-kort sporsmal" },
+          el("div", { class: "sporsmal-bilde" }, bildeFor(bilde)),
+          el("div", { class: "temp-tittel" }, tekst),
+          el("div", { class: "temp-rad" },
+            el("button", { class: "temp-avbryt", onclick: () => lukk(false) }, nei),
+            el("button", { class: "temp-ok", onclick: () => lukk(true) }, ja))));
+      document.body.append(boks);
+    });
+  }
+
+  async function hoppOver(barn, o) {
+    if (!(await sporsmal(barn, o.bilde, `Ikke ${o.navn.toLowerCase()} nå?`, "Fjern for i dag"))) return;
+    try {
+      status = (await api("api/hopp", { barn_id: barn.id, oppgave_id: o.id })).status;
+      marker(); tegn(); toast(`${o.navn} er fjernet for denne gang`);
+    } catch (e) { toast(e.message); }
+  }
+
+  async function angreGjort(barn, g) {
+    const tekst = g.status === "hoppet" ? `Ta tilbake ${g.navn.toLowerCase()}?` : `Angre ${g.navn.toLowerCase()}?`;
+    if (!(await sporsmal(barn, g.bilde, tekst, g.status === "hoppet" ? "Ta tilbake" : "Angre"))) return;
+    try { status = (await api("api/angre", { id: g.id })).status; marker(); tegn(); toast("Angret ↩︎"); }
+    catch (e) { toast(e.message); }
+  }
+
+  // Små bilder øverst: det som er gjort i økta – trykk for å angre
+  function gjortStripe(b) {
+    const gjort = b.gjort || [];
+    if (!gjort.length) return null;
+    return el("div", { class: "gjort-stripe" }, gjort.map((g) => el("button", {
+      class: `gjort ${g.status}`, type: "button", title: g.navn, onclick: () => angreGjort(b, g) },
+      bildeFor(g.bilde),
+      el("span", { class: "gjort-merke" }, g.status === "hoppet" ? "✕" : g.status === "venter" ? "⏳" : "⭐"))));
   }
 
   /** Stor, enkel temperaturvelger for barn: − / + i tideler. Gir tallet, eller null ved avbryt. */

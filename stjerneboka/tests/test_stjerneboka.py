@@ -118,7 +118,8 @@ def test_kort(sb):
 
 
 def test_angre_tidsgrense(sb):
-    t0 = datetime.now(TZ) - timedelta(minutes=10)
+    # Fra skjermen kan noe angres i økta det ble gjort i – ikke noe fra en tidligere dag
+    t0 = datetime.now(TZ) - timedelta(days=2)
     r = sb.registrer(sb.a, sb.bord, t=t0)["registrering"]
     with pytest.raises(Feil):
         sb.angre(r["id"])
@@ -271,3 +272,17 @@ def test_sok_finner_ord_som_begynner_med_soket(sb):
     assert sb.sok("tann", barn_id=sb.b, t=kl(1, 12))["antall"] == 1
     assert sb.sok("tann", t=kl(1, 12))["antall"] == 2
     assert sb.sok("  ")["antall"] == 0
+
+
+def test_hopp_over_gir_ingen_stjerne_men_teller_som_gjort(sb):
+    t = kl(0, 19)
+    r = sb.hopp_over(sb.a, sb.tann, t)
+    assert r["status"] == "hoppet"
+    assert sb.stjerner_i_dag(sb.a, t) == 0
+    v = {b["id"]: b for b in sb.barnevisning(t)["barn"]}
+    assert "Tannpuss" not in v[sb.a]["mangler"]
+    assert [g["status"] for g in v[sb.a]["gjort"]] == ["hoppet"]
+    with pytest.raises(Feil):
+        sb.hopp_over(sb.a, sb.tann, t)
+    r2 = sb.registrer(sb.a, sb.do, t=t)["registrering"]
+    assert sb.fullforte_okt(r2, t)   # siste rutine gjort → alt ferdig, selv om tannpuss ble hoppet over

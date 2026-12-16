@@ -265,3 +265,25 @@ body.fyll #app { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
 body.fyll.side #barn { flex-direction: row; }
 body.fyll.side .barn { flex: 1 1 0; min-width: 0; }
 body.fyll.side .barn-status { font-size: 18px; }
+
+/* Lite kryss på aktive oppgaver: fjern for i dag */
+.flis .hopp { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center;
+  justify-content: center; font-size: 18px; font-weight: 900; color: #6b6188; background: rgba(255, 255, 255, .85);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .25); z-index: 2; }
+.flis .hopp::after { content: ""; position: absolute; inset: -10px; }   /* større treffområde enn det som synes */
+.flis .hopp:active { transform: scale(.9); background: #fff; }
+/* Små bilder øverst med det som er gjort – kan angres */
+.barn-topp { gap: 10px; }
+.gjort-stripe { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.gjort-stripe::-webkit-scrollbar { display: none; }
+.gjort { position: relative; flex: none; width: 46px; height: 46px; padding: 3px; border: 0; border-radius: 12px; background: #fff;
+  box-shadow: 0 0 0 2px var(--stjerne); }
+.gjort img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; pointer-events: none; }
+.gjort .emoji { font-size: 28px; line-height: 40px; }
+.gjort.hoppet { opacity: .55; box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
+.gjort.venter { box-shadow: 0 0 0 2px #c9c2dd; }
+.gjort-merke { position: absolute; right: -5px; bottom: -5px; font-size: 14px; line-height: 1; background: #2b2150; border-radius: 999px; padding: 2px 3px; }
+.sporsmal { text-align: center; }
+.sporsmal-bilde { width: 160px; height: 152px; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center; }
+.sporsmal-bilde img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.sporsmal-bilde .emoji { font-size: 110px; }

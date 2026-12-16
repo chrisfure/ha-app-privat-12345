@@ -449,8 +449,10 @@ class Stjerneboka:
         maks = int(o.get("maks_per_dag") or 0)
         dagsgrense = bool(maks and len(i_dag) >= maks)
         venter = innenfor and siste["status"] == "venter"
+        hoppet = innenfor and siste["status"] == "hoppet"
         return {
-            "ferdig": (innenfor and siste["status"] == "godkjent") or (dagsgrense and not venter),
+            "ferdig": (innenfor and siste["status"] in ("godkjent", "hoppet")) or (dagsgrense and not venter),
+            "hoppet": hoppet,
             "venter": venter,
             "dagsgrense": dagsgrense,
             "siste_id": siste["id"] if siste else None,
@@ -517,6 +519,23 @@ class Stjerneboka:
         self._endret("registrert", data)
         return {"registrering": r, "melding": melding, "stjerner_i_dag": antall}
 
+    def hopp_over(self, barn_id: int, oppgave_id: int, t: datetime | None = None) -> dict:
+        """Fjern en oppgave fra skjermen for denne gangen (f.eks. ingen neseskylling i dag). Gir ingen stjerne,
+        men teller som gjort, så «alt ferdig» og feiringen ikke blir stående og vente på den."""
+        t = t or naa()
+        b = self.db.ett_barn(barn_id)
+        o = self.db.en_oppgave(oppgave_id)
+        if not b or not o or barn_id not in o["barn"]:
+            raise Feil("Ukjent barn eller oppgave")
+        st = self.oppgavestatus(barn_id, o, t)
+        if st["ferdig"] or st["venter"]:
+            raise Feil("Den er allerede gjort")
+        r = self.db.ny_registrering({
+            "barn_id": barn_id, "oppgave_id": oppgave_id, "oppgave_navn": o["navn"], "tid": til_iso(t),
+            "status": "hoppet", "poeng": 0, "penger": 0, "type": o["type"], "kilde": "skjerm", "av": "Fjernet for i dag"})
+        self._endret("hoppet", {"registrering": r, "barn": b, "oppgave": o})
+        return r
+
     def godkjenn(self, rid: int, av: str | None = None, godkjent: bool = True) -> dict:
         r = self.db.registrering(rid)
         if not r:
@@ -540,8 +559,11 @@ class Stjerneboka:
         if not r:
             raise Feil("Fant ikke registreringen")
         if fra_skjerm:
+            # Fra barnesiden: innen angrefristen, eller hvis det er gjort i økta som pågår nå (stripen øverst)
+            t = naa()
             grense = int(_tall(self.inn.get("angre_sekunder"), 120))
-            if (naa() - fra_iso(r["tid"])).total_seconds() > grense:
+            ny = (t - fra_iso(r["tid"])).total_seconds() <= grense
+            if not ny and fra_iso(r["tid"]) < self.okt_start(t):
                 raise Feil("Det er for lenge siden – be en voksen om å fjerne den")
         self.db.slett_registrering(rid)
         self._endret("angret", {"registrering": r})
@@ -703,7 +725,14 @@ class Stjerneboka:
                 else:
                     hjelpe.append(kort)
             uke = self.ukesum(b["id"], self.uke_start(t))
-            ut.append({"id": b["id"], "navn": b["navn"], "farge": b["farge"], "emoji": b["emoji"],
+            # Det som er gjort i økta som pågår – små bilder øverst som kan angres
+            vist = {k["id"]: k for k in na + hjelpe}
+            gjort = [{"id": r["id"], "oppgave_id": r["oppgave_id"], "navn": r["oppgave_navn"],
+                      "bilde": vist[r["oppgave_id"]]["bilde"], "status": r["status"], "tid": r["tid"]}
+                     for r in sorted(self.db.registreringer(fra=til_iso(self.okt_start(t)), barn_id=b["id"]),
+                                     key=lambda r: r["tid"])
+                     if r["oppgave_id"] in vist and r["status"] in ("godkjent", "venter", "hoppet")]
+            ut.append({"id": b["id"], "navn": b["navn"], "farge": b["farge"], "emoji": b["emoji"], "gjort": gjort,
                        "stjerner_i_dag": self.stjerner_i_dag(b["id"], t), "uke": uke,
                        "rutiner": na, "hjelpe": hjelpe, "mangler": mangler, "engang": engang,
                        "alt_ferdig": bool(na) and not mangler})
@@ -713,7 +742,7 @@ class Stjerneboka:
 
     def fullforte_okt(self, r: dict, t: datetime | None = None) -> str | None:
         """Nøkkel for økta hvis denne godkjente rutinen gjorde barnet ferdig med alle rutinene nå, ellers None."""
-        if not r or r.get("status") != "godkjent":
+        if not r or r.get("status") not in ("godkjent", "hoppet"):
             return None
         o = self.db.en_oppgave(r["oppgave_id"]) if r.get("oppgave_id") else None
         t = t or naa()

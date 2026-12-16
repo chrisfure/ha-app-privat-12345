@@ -210,7 +210,8 @@
   }
 
   function regDialog(r) {
-    const status = r.status === "godkjent" ? "Godkjent ⭐" : r.status === "venter" ? "Venter på godkjenning ⏳" : "Ikke godkjent";
+    const status = r.status === "godkjent" ? "Godkjent ⭐" : r.status === "venter" ? "Venter på godkjenning ⏳"
+      : r.status === "hoppet" ? "Fjernet for i dag (ingen stjerne)" : "Ikke godkjent";
     dialog(`${r.barn}: ${r.oppgave}`, [
       el("div", { class: "rad" }, thumb(r.bilde), el("div", {},
         el("div", { class: "tittel" }, `${dato(r.tid)} kl. ${kl(r.tid)}`),

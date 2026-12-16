@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 0.8.0
+
+- Lite kryss på hvert aktivt bilde: «Fjern for i dag». Oppgaven forsvinner for denne gang uten stjerne, men teller som gjort – så «Alt ferdig» og feiringslyset kommer likevel når resten er gjort.
+- Små bilder øverst hos hvert barn med det som er gjort i økta (⭐ gjort, ⏳ venter, ✕ fjernet). Trykk for å angre – også etter at angrefristen på to minutter er ute, så lenge det er samme økt.
+- Historikken viser fjernede oppgaver som «Fjernet for i dag».
+
 ## 0.7.2
 
 - Talemotoren kan også være en eldre tts-tjeneste som slutter på `_say` (f.eks. `tts.google_translate_say`), med eget språkvalg (standard «no»).

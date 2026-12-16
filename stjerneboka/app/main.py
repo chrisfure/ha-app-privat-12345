@@ -87,6 +87,13 @@ def lag_barneside(sb: Stjerneboka, bildemappe: Path) -> web.Application:
             asyncio.create_task(ha.vis_skjerm())
         return web.json_response({**res, "status": sb.barnevisning()})
 
+    @routes.post("/api/hopp")
+    @fanget
+    async def hopp(req):
+        d = await req.json()
+        sb.hopp_over(int(d["barn_id"]), int(d["oppgave_id"]))
+        return web.json_response({"status": sb.barnevisning()})
+
     @routes.post("/api/angre")
     @fanget
     async def angre(req):

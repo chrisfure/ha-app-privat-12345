@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS registreringer (
     oppgave_id    INTEGER REFERENCES oppgaver(id) ON DELETE SET NULL,
     oppgave_navn  TEXT NOT NULL,
     tid           TEXT NOT NULL,
-    status        TEXT NOT NULL DEFAULT 'godkjent',   -- godkjent | venter | avvist
+    status        TEXT NOT NULL DEFAULT 'godkjent',   -- godkjent | venter | avvist | hoppet (fjernet for i dag)
     poeng         INTEGER NOT NULL DEFAULT 1,
     penger        INTEGER NOT NULL DEFAULT 0,
     type          TEXT NOT NULL DEFAULT 'rutine',
