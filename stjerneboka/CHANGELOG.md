@@ -1,6 +1,6 @@
 # Endringslogg
 
-## 0.8.1
+## 0.8.2
 
 - Ny tegning og forslag: «Tanntråd».
 
