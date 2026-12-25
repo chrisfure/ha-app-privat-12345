@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.8.1
+
+- Ny tegning og forslag: «Tanntråd».
+
 ## 0.8.0
 
 - Lite kryss på hvert aktivt bilde: «Fjern for i dag». Oppgaven forsvinner for denne gang uten stjerne, men teller som gjort – så «Alt ferdig» og feiringslyset kommer likevel når resten er gjort.

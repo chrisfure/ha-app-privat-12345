@@ -27,7 +27,7 @@ SPERRER = ("okt", "dag", "intervall", "fri")
 FARGER = ("rosa", "blaa", "lilla", "gronn", "oransje", "gul")
 INNEBYGDE_BILDER = ("tannpuss", "gre_haret", "do", "kle_pa", "neseskylling", "ta_av_bordet",
                     "dekke_bordet", "rydde_rommet", "rydde_leker", "oppvaskmaskin", "skittentoy",
-                    "neseolje", "medisin", "temperatur")
+                    "neseolje", "medisin", "temperatur", "tanntrad")
 PLASTERBOKA_HVA = ("legemiddel", "temperatur", "notat")
 
 STANDARD = {
@@ -49,6 +49,8 @@ MEDIETYPER = ("auto", "track", "album", "playlist", "artist", "radio", "audioboo
 MALER = [
     {"navn": "Tannpuss", "bilde": "innebygd:tannpuss", "type": "rutine", "poeng": 1, "nar": "morgen,kveld",
      "sperre": "okt", "ros": "pusset tenner"},
+    {"navn": "Tanntråd", "bilde": "innebygd:tanntrad", "type": "rutine", "poeng": 1, "nar": "kveld",
+     "sperre": "okt", "ros": "brukt tanntråd"},
     {"navn": "Gå på do", "bilde": "innebygd:do", "type": "rutine", "poeng": 1, "nar": "hele_dagen",
      "sperre": "intervall", "intervall_min": 30, "ros": "vært på do"},
     {"navn": "Kle på seg", "bilde": "innebygd:kle_pa", "type": "rutine", "poeng": 1, "nar": "morgen,kveld",
