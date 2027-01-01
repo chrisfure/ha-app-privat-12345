@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS transaksjoner (
     tekst         TEXT NOT NULL,
     motpart       TEXT NOT NULL,
     kategori_id   INTEGER REFERENCES kategorier(id) ON DELETE SET NULL,
-    kilde         TEXT,                         -- regel | kjent | manuell | overforing
+    kilde         TEXT,                         -- regel | ai | kjent | manuell | overforing
     regel_id      INTEGER REFERENCES regler(id) ON DELETE SET NULL,
     par_id        INTEGER,                      -- den andre halvdelen av en overføring
     ikke_overforing INTEGER NOT NULL DEFAULT 0,
@@ -110,6 +110,18 @@ CREATE TABLE IF NOT EXISTS bank_kontoer (
 CREATE TABLE IF NOT EXISTS innstillinger (
     nokkel  TEXT PRIMARY KEY,
     verdi   TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ai_forslag (            -- hva AI-en mener om hver mottaker (se ai.py)
+    nokkel      TEXT PRIMARY KEY,                  -- lower(motpart)
+    motpart     TEXT NOT NULL,
+    kategori_id INTEGER REFERENCES kategorier(id) ON DELETE CASCADE,
+    forrige_id  INTEGER,                           -- kategorien før AI-en (innebygd gjetning)
+    sikkerhet   TEXT,
+    grunn       TEXT,
+    antall      INTEGER NOT NULL DEFAULT 0,
+    status      TEXT NOT NULL,                     -- forslag | godtatt | avvist | ukjent
+    laget       TEXT NOT NULL,
+    avgjort_av  TEXT
 );
 """
 

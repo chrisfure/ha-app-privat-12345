@@ -459,3 +459,11 @@ table.eksempel td.b { text-align: right; font-weight: 800; font-variant-numeric:
 .bank-konto select { max-width: 45%; }
 .bank-tilkobling { margin-top: 10px; }
 .feilmelding.liten { font-size: 13px; padding: 4px 8px; margin-top: 4px; }
+
+/* ---- AI-forslag ---- */
+.ai-forslag { padding: 12px 0; border-bottom: 1px solid var(--linje); }
+.ai-forslag:last-child { border-bottom: 0; }
+.ai-forslag .tx-navn { font-weight: 800; }
+.ai-forslag .tx-under { font-size: 13px; color: var(--dempet); font-weight: 600; margin-top: 2px; }
+.ai-valg { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+.ai-valg select { flex: 1; min-width: 0; }

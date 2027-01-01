@@ -382,7 +382,7 @@
       kort.append(el("div", { class: "alt-ok" }, ikon("sjekk"), "Alt i orden – ingenting å se på nå"));
       return kort;
     }
-    const symbol = { ukategorisert: "?", pris: "💸", ny_fast: "🔁", avvik: "⚠️", over: "🚨", kurs: "📈", import: "📥" };
+    const symbol = { ai: "🤖", ukategorisert: "?", pris: "💸", ny_fast: "🔁", avvik: "⚠️", over: "🚨", kurs: "📈", import: "📥" };
     const ul = el("ul", { class: "trenger" });
     for (const t of liste) {
       const knapper = el("div", { class: "t-knapper" });
@@ -393,6 +393,7 @@
       else if (t.type === "over" || t.type === "kurs") se(() => { S.filter = { ...S.filter, kategori: String(t.kategori_id), maned: S.maned, konto: "", sok: "" }; byttFane("transaksjoner"); });
       else if (t.type === "import") se(() => byttFane("import"));
       else if (t.type === "bank") se(() => byttFane("innstillinger"));
+      else if (t.type === "ai") se(() => aiForslagArk().catch(feil));
       if (t.nokkel) knapper.append(el("button", { class: "knapp liten noytral", title: "Sett – skjul dette", onclick: async () => {
         try { await api("avvis", { metode: "POST", data: { nokkel: t.nokkel } }); visOversikt().catch(feil); } catch (e) { feil(e); }
       } }, "OK"));
@@ -1134,6 +1135,111 @@
     return kort;
   }
 
+  // ------------------------------------------------------------ AI-hjelp til kategorier
+  function aiKort(a) {
+    const kort = el("div", { class: "kort" }, el("div", { class: "kort-hode" }, el("h2", {}, "🤖 AI-hjelp til kategorier")));
+    if (!a) return kort;
+    const j = a.jobb || {};
+    const t = a.tall || {};
+    const tid = (iso) => new Date(iso).toLocaleString("nb-NO", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const lagre = async (data) => { try { await api("ai", { metode: "PUT", data }); visInnstillinger().catch(feil); } catch (e) { feil(e); } };
+    const valg = [["", "Ingen – slått av"], ...(a.oppgaver || []).map((o) => [o.entity_id, o.navn])];
+    if (a.oppgave && !valg.some(([v]) => v === a.oppgave)) valg.push([a.oppgave, a.oppgave]);
+    const sel = el("select", { "aria-label": "AI-oppgave", onchange: (e) => lagre({ oppgave: e.target.value }) },
+      valg.map(([v, n]) => el("option", { value: v, selected: (a.oppgave || "") === v }, n)));
+    const bryter = (navn, under, paa, nokkel) => {
+      const br = el("span", { class: `bryter${paa ? " paa" : ""}` });
+      return el("button", { class: "bryter-rad", onclick: () => lagre({ [nokkel]: !paa }) }, el("span", { class: "rad-tekst" }, navn, el("small", {}, under)), br);
+    };
+    kort.append(...[
+      el("p", { class: "forklaring" }, "Pengeboka spør en AI-oppgave i Home Assistant om kategori for hver mottaker. Velg den lokale modellen deres, så forlater ingenting huset. Kategorier dere har satt selv og egne regler røres aldri."),
+      a.feil ? el("div", { class: "feilmelding", style: "margin-top:8px" }, a.feil) : null,
+      el("div", { class: "skjema", style: "margin-top:10px" }, el("label", { class: "felt" }, el("span", {}, "AI-oppgave i Home Assistant"), sel))].filter(Boolean));
+    if (!a.oppgave) return kort;
+    kort.append(
+      bryter("Bruk sikre svar med en gang", "Bare for mottakere uten kategori. Alt som endrer en kategori, blir et forslag dere godtar.", a.auto, "auto"),
+      bryter("Se på nye mottakere hver natt", "Etter bankhentingen. Kjente mottakere får kategori uten å spørre AI-en igjen.", a.nye, "nye"),
+      el("div", { class: "nokkeltall", style: "margin-top:10px" },
+        el("div", {}, el("span", {}, "Forslag"), el("b", {}, t.forslag ?? 0)),
+        el("div", {}, el("span", {}, "Sortert av AI"), el("b", {}, t.transaksjoner ?? 0)),
+        el("div", {}, el("span", {}, "Ikke sett ennå"), el("b", {}, t.gjenstar ?? 0))));
+    if (j.kjorer) {
+      const pst = j.totalt ? Math.round(100 * j.gjort / j.totalt) : 0;
+      kort.append(
+        el("div", { class: "stolpe", style: "margin-top:12px" }, el("i", { style: `width:${pst}%` })),
+        el("p", { class: "forklaring", style: "margin-top:6px" }, `AI-en jobber: ${j.gjort} av ${j.totalt} mottakere · ${j.brukt} sortert · ${j.nye} forslag. Lokale modeller kan bruke lang tid – dere kan lukke appen.`),
+        el("div", { class: "ark-knapper", style: "margin-top:10px" },
+          el("button", { class: "knapp noytral", onclick: async () => { await api("ai/stopp", { metode: "POST" }).catch(feil); visInnstillinger().catch(feil); } }, "Stopp")));
+      clearTimeout(aiKort._t);
+      aiKort._t = setTimeout(() => { if (S.fane === "innstillinger" && $("ark").hidden) visInnstillinger().catch(() => {}); }, 5000);
+      return kort;
+    }
+    const sist = a.sist && a.sist.ferdig ? a.sist : null;
+    if (sist) kort.append(el("p", { class: "forklaring", style: "margin-top:8px" },
+      `Sist ${tid(sist.ferdig)}: ${sist.gjort} av ${sist.totalt} mottakere, ${sist.brukt} sortert, ${sist.nye} forslag${sist.avbrutt ? " (stoppet)" : ""}.`));
+    if (sist && sist.feil) kort.append(el("div", { class: "feilmelding", style: "margin-top:8px" }, sist.feil));
+    const start = (alle) => async (e) => {
+      e.currentTarget.disabled = true;
+      try { await api("ai/start", { metode: "POST", data: { alle } }); toast("AI-en har begynt"); } catch (er) { feil(er); }
+      visInnstillinger().catch(feil);
+    };
+    kort.append(el("div", { class: "ark-knapper", style: "margin-top:12px" },
+      t.forslag ? el("button", { class: "knapp", onclick: () => aiForslagArk() }, `Se ${t.forslag} forslag`) : null,
+      el("button", { class: `knapp ${t.forslag ? "sekundaer" : ""}`, disabled: !t.gjenstar, onclick: start(false) },
+        t.gjenstar ? `Gå gjennom ${t.gjenstar} mottakere` : "Alle mottakere er sett")),
+      el("details", { style: "margin-top:10px" }, el("summary", { class: "forklaring", style: "cursor:pointer;font-weight:800" }, "Mer"),
+        el("div", { class: "ark-knapper", style: "margin-top:8px" },
+          el("button", { class: "knapp noytral", onclick: start(true) }, "Gå gjennom alt på nytt"),
+          el("button", { class: "knapp noytral", onclick: async () => {
+            if (!confirm("Fjerne alt AI-en har sortert? Transaksjonene får tilbake kategorien fra reglene, og forslagene slettes.")) return;
+            try { const r = await api("ai", { metode: "DELETE" }); toast(`${r.tilbakestilt} transaksjoner tilbakestilt`); } catch (er) { feil(er); }
+            visInnstillinger().catch(feil);
+          } }, "Angre alt fra AI"))));
+    return kort;
+  }
+
+  async function aiForslagArk() {
+    const d = await api("ai/forslag");
+    const kats = d.kategorier.filter((k) => k.gruppe !== "overforing");
+    let liste = d.forslag;
+    const boks = el("div");
+    const svar = async (nokler, godta, kategori_id = null) => {
+      try {
+        const r = await api("ai/forslag", { metode: "POST", data: { nokler, godta, kategori_id } });
+        liste = r.forslag;
+        tegn();
+        if (!liste.length) { lukkArk(); toast("Ferdig – ingen flere forslag"); visAktiv(); }
+      } catch (e) { feil(e); }
+    };
+    const merke = { "høy": "ny", middels: "pris", lav: "borte" };
+    const tegn = () => {
+      boks.replaceChildren(
+        el("p", { class: "forklaring" }, `${liste.length} ${liste.length === 1 ? "mottaker" : "mottakere"}. Godtar dere et forslag, gjelder det alle kjøp hos mottakeren – også nye.`),
+        el("ul", { class: "liste", style: "margin-top:8px" }, liste.map((f) => {
+          const sel = el("select", { "aria-label": `Kategori for ${f.motpart}` },
+            kats.map((k) => el("option", { value: k.id, selected: k.id === f.kategori_id }, `${k.ikon} ${k.navn}`)));
+          return el("li", { class: "ai-forslag" },
+            el("div", { class: "tx-navn" }, f.motpart, " ", el("span", { class: `merke ${merke[f.sikkerhet] || ""}` }, f.sikkerhet)),
+            el("div", { class: "tx-under" }, `${f.antall} ${f.antall === 1 ? "kjøp" : "kjøp"} · nå: ${f.forrige ? `${f.forrige_ikon} ${f.forrige}` : "ingen kategori"}${f.grunn ? ` · «${f.grunn}»` : ""}`),
+            el("div", { class: "ai-valg" }, sel,
+              el("button", { class: "knapp liten", onclick: () => svar([f.nokkel], true, Number(sel.value)) }, ikon("sjekk"), "Godta"),
+              el("button", { class: "knapp liten noytral", title: "Behold kategorien som står der nå", onclick: () => svar([f.nokkel], false) }, "Nei")));
+        })));
+    };
+    tegn();
+    const sikre = () => liste.filter((f) => f.sikkerhet === "høy").map((f) => f.nokkel);
+    visArk(
+      el("h3", {}, "🤖 Forslag fra AI-en"),
+      boks,
+      el("div", { class: "ark-knapper" },
+        el("button", { class: "knapp noytral", onclick: () => { lukkArk(); visAktiv(); } }, "Lukk"),
+        el("button", { class: "knapp sekundaer", onclick: () => { const n = sikre(); if (n.length) svar(n, true); else toast("Ingen sikre forslag igjen"); } }, "Godta alle sikre")));
+  }
+  function visAktiv() {
+    if (S.fane === "innstillinger") visInnstillinger().catch(feil);
+    else if (S.fane === "oversikt") visOversikt().catch(feil);
+  }
+
   async function visInnstillinger() {
     const v = $("v-innstillinger");
     const d = await api("kontoer");
@@ -1160,9 +1266,10 @@
           : el("p", { class: "tom" }, "Ingen egne regler ennå.")),
       bankKort(await api("bank").catch(() => null), d.kontoer),
       matplanKort(await api("matplan").catch(() => null)),
+      aiKort(await api("ai?oppgaver=1").catch(() => null)),
       el("div", { class: "kort" },
         el("div", { class: "kort-hode" }, el("h2", {}, "Data")),
-        el("p", { class: "forklaring" }, "Alt lagres bare i denne appen i Home Assistant. Appen har ingen tilgang til resten av Home Assistant og bruker ingen AI. Den kontakter bare Enable Banking (hvis automatisk henting er satt opp) og Matplan. Husk passord på sikkerhetskopiene."),
+        el("p", { class: "forklaring" }, "Alt lagres bare i denne appen i Home Assistant. Den kontakter bare Enable Banking (hvis automatisk henting er satt opp), Matplan og – hvis dere har valgt en – AI-oppgaven i Home Assistant. Da sendes mottaker, banktekst, antall og typisk beløp per mottaker, aldri saldo eller kontonumre. Husk passord på sikkerhetskopiene."),
         el("a", { class: "knapp noytral bred", style: "margin-top:12px", href: "api/eksport.csv", download: "pengeboka.csv" }, ikon("last-ned"), "Last ned alt som CSV"))));
   }
 

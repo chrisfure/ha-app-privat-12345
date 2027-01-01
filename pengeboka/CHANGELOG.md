@@ -1,5 +1,12 @@
 # Endringslogg
 
+## 0.9.0
+
+- **Valgfri AI-hjelp til kategorier** gjennom en AI-oppgave i Home Assistant, for eksempel en lokal modell. AI-en ser på hver mottaker én gang; sikre svar for mottakere uten kategori brukes med en gang, resten blir forslag dere godtar eller avviser. Godtatte forslag gjelder også nye kjøp. Kategorier satt for hånd og egne regler røres aldri.
+- Nye mottakere kan sendes til AI-en hver natt etter bankhentingen.
+- «Angre alt fra AI» tilbakestiller alt AI-en har gjort.
+- Appen ber nå om tilgang til Home Assistant (brukes bare til AI-hjelpen).
+
 ## 0.8.0
 
 - **Rettet: kjøp og inntekter fra banken ble ført dobbelt.** Banken sender av og til samme transaksjon på nytt med ny id og litt annen tekst («Visa 100022, Nok 34,00 …» blir «Visa, Nok 34,00 …»). Det gjenkjennes nå, og duplikatene som allerede er hentet, slås sammen automatisk ved oppstart. Kategori, notat og kvittering gjort for hånd beholdes.

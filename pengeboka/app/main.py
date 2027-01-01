@@ -16,6 +16,7 @@ from urllib.parse import parse_qsl, unquote, urlparse
 
 import threading
 
+import ai
 import bank
 import matplan
 from db import Database
@@ -224,6 +225,74 @@ def kvittering(r, mid):
         return matplan.hent_kvittering(PB.db, int(mid))
     except matplan.Matplanfeil as e:
         raise Feil(str(e)) from None
+
+
+# ---------------------------------------------------------------- AI-hjelp til kategorier (ai.py)
+def _ai_svar(med_oppgaver: bool = False):
+    d = {"oppgave": PB.db.innstilling("ai_oppgave"), "auto": PB.db.innstilling("ai_auto", True),
+         "nye": PB.db.innstilling("ai_nye", True), "jobb": ai.JOBB.info(), "sist": PB.db.innstilling("ai_sist"),
+         "tall": PB.ai_tall()}
+    if med_oppgaver:
+        try:
+            d["oppgaver"] = ai.oppgaver()
+        except ai.AIfeil as e:
+            d["oppgaver"], d["feil"] = [], str(e)
+    return d
+
+
+@route("GET", r"/api/ai")
+def ai_status(r):
+    return _ai_svar(r.q.get("oppgaver") == "1")
+
+
+@route("PUT", r"/api/ai")
+def ai_oppsett(r):
+    d = r.json()
+    if "oppgave" in d:
+        e = str(d.get("oppgave") or "").strip()
+        if e and not re.fullmatch(r"ai_task\.[a-z0-9_]+", e):
+            raise Feil("Ugyldig AI-oppgave")
+        PB.db.sett_innstilling("ai_oppgave", e or None)
+    for k in ("auto", "nye"):
+        if k in d:
+            PB.db.sett_innstilling(f"ai_{k}", bool(d[k]))
+    return _ai_svar()
+
+
+@route("POST", r"/api/ai/start")
+def ai_start(r):
+    try:
+        ai.JOBB.start(PB, alle=bool(r.json().get("alle")), av=r.bruker)
+    except ai.AIfeil as e:
+        raise Feil(str(e)) from None
+    return _ai_svar()
+
+
+@route("POST", r"/api/ai/stopp")
+def ai_stopp(r):
+    ai.JOBB.stopp()
+    return _ai_svar()
+
+
+@route("GET", r"/api/ai/forslag")
+def ai_forslag(r):
+    return {"forslag": PB.ai_forslag(), "kategorier": PB.kategorier(alle=False)}
+
+
+@route("POST", r"/api/ai/forslag")
+def ai_forslag_svar(r):
+    d = r.json()
+    nokler = [str(x) for x in (d.get("nokler") or [])]
+    kid = d.get("kategori_id")
+    n = PB.svar_ai(nokler, bool(d.get("godta")), int(kid) if kid not in (None, "") else None, r.bruker)
+    return {"endret": n, "forslag": PB.ai_forslag(), "tall": PB.ai_tall()}
+
+
+@route("DELETE", r"/api/ai")
+def ai_angre(r):
+    if ai.JOBB.info().get("kjorer"):
+        raise Feil("Vent til AI-en er ferdig, eller stopp den først")
+    return {"tilbakestilt": PB.angre_ai(), **_ai_svar()}
 
 
 # ---------------------------------------------------------------- bank (Enable Banking)
@@ -444,5 +513,6 @@ if __name__ == "__main__":
     s = start()
     matplan.start_bakgrunn(PB.db)
     bank.start_bakgrunn(PB.db, PB)
+    ai.start_nattlig(PB)
     log.info("Pengeboka kjører på port %s", s.server_address[1])
     s.serve_forever()

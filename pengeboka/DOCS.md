@@ -1,6 +1,6 @@
 # Pengeboka
 
-Husholdningsøkonomi for hele familien: importer kontoutskrifter fra nettbanken, og se hva dere har brukt, hva som er igjen, budsjett og faste trekk. Alt regnes ut med faste regler – ingen AI, og ingenting sendes ut av Home Assistant.
+Husholdningsøkonomi for hele familien: importer kontoutskrifter fra nettbanken, og se hva dere har brukt, hva som er igjen, budsjett og faste trekk. Alt regnes ut med faste regler, og ingenting sendes ut av Home Assistant. Vil dere ha hjelp til kategoriene, kan en AI-oppgave i Home Assistant – for eksempel en lokal modell – foreslå dem (se under).
 
 ## Kom i gang
 
@@ -60,6 +60,24 @@ Appen kjenner igjen vanlige norske butikker, kjeder og regninger (Kiwi, Rema, Co
 Utgiftskategoriene er Dagligvarer, Bolig, Lån, Renter og gebyrer, Strøm, Bil, Kollektivtransport, Barn, Forsikring, Abonnementer, Helse, Personlig pleie, Klær og sko, Hjem og interiør, Hus og hage (byggevare, jernvare, flis, elektro), Mat ute og kos, Kafé og kiosk, Fritid og ferie, Gaver, Kjæledyr og Annet. Kategorier dere ikke bruker, kan skjules under Innstillinger, og dere kan lage egne.
 
 Når dere velger kategori på en transaksjon med **Gjelder alle fra …** slått på, lages en egen regel. Egne regler går foran de innebygde, gjelder også nye importer, og vises under Innstillinger der de kan slettes. En kategori dere har satt for hånd på én transaksjon, overstyres aldri.
+
+## AI-hjelp til kategorier (valgfritt)
+
+Har dere en AI-oppgave i Home Assistant (for eksempel Ollama med en lokal modell), kan Pengeboka spørre den om kategorier:
+
+1. **Innstillinger → 🤖 AI-hjelp til kategorier**, velg AI-oppgaven.
+2. Trykk **Gå gjennom N mottakere**. Dere kan lukke appen mens den jobber – lokale modeller kan bruke lang tid.
+
+Slik virker det:
+
+* AI-en ser på hver **mottaker** én gang (Kiwi, Netflix, Vipps til en person …), ikke hver transaksjon. Den får mottakeren, et eksempel på bankteksten, antall og typisk beløp – aldri saldo eller kontonumre.
+* Kategorier dere har valgt selv, og egne regler, røres aldri. Overføringer sendes ikke.
+* **Sikre svar** for mottakere uten kategori brukes med en gang (kan slås av). Vil AI-en **endre** en kategori, eller er den usikker, blir det et forslag: **Trenger dere → 🤖 Se**, eller **Se forslag** i innstillingene. Godta, velg en annen kategori, eller si nei.
+* Et godtatt forslag gjelder alle kjøp hos mottakeren, også nye – uten å spørre AI-en igjen. Rekkefølgen er: valgt for hånd → egne regler → AI → innebygde regler.
+* **Se på nye mottakere hver natt** spør bare om mottakere AI-en ikke har sett før.
+* **Mer → Angre alt fra AI** fjerner alt AI-en har gjort.
+
+Velger dere en AI-oppgave som bruker en skytjeneste, sendes opplysningene over dit. Bruk en lokal modell hvis ingenting skal ut av huset.
 
 ## Trenger dere
 
@@ -134,7 +152,7 @@ Filimporten fungerer som før og er reserven hvis Enable Banking skulle slutte �
 ## Personvern og sikkerhet
 
 * Alt lagres i appens egen database i Home Assistant. Ingen kontonumre eller navn ligger i koden.
-* Appen har ingen port ut og godtar bare forespørsler gjennom Home Assistants innlogging (ingress). Den har ikke tilgang til resten av Home Assistant og bruker ingen AI.
+* Appen har ingen port ut og godtar bare forespørsler gjennom Home Assistants innlogging (ingress). Tilgangen til Home Assistant brukes bare til å spørre AI-oppgaven dere har valgt for AI-hjelpen – og bare når en er valgt.
 * Med automatisk henting snakker Pengeboka med Enable Banking (api.enablebanking.com) over kryptert forbindelse. Nøkkelfilen og app-ID-en ligger i appens database og sendes aldri ut; de brukes bare til å signere forespørslene. Enable Banking lagrer ikke transaksjonene. Uten automatisk henting kontakter appen ikke internett.
 * Er Matplan koblet til, snakker Pengeboka med Matplan internt i Home Assistant. Bankdataene blir her: Matplan får bare vite hvilken konto, dato og sum hver kvittering ble funnet med, og butikk, dato, sum og konto for dagligvarekjøp uten kvittering.
 * Transaksjonene kommer med i sikkerhetskopiene av Home Assistant. **Bruk passord på sikkerhetskopiene**, særlig hvis de lagres i skyen.
