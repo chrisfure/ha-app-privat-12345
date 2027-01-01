@@ -1,5 +1,14 @@
 # Endringslogg
 
+## 0.10.0
+
+- **Hoved- og underkategorier.** Ni hovedkategorier med underkategorier. Alt som er sortert, flyttes ved første oppstart: valg gjort for hånd, egne regler, AI-svar og budsjetter. Er det uklart hvilken underkategori som passer, legges det rett på hovedkategorien. Egne kategorier blir hovedkategorier. Databasen kopieres først til `pengeboka-for-0.10.0.db`.
+- Kategorier kan flyttes, få nytt navn og slås sammen. Budsjett og filter virker på begge nivåer.
+- **AI-en kan jobbe selvstendig** og lage egne underkategorier innenfor faste grenser. Alt den gjør, står i en logg der dere kan flytte eller angre. Det dere retter, rører den ikke igjen.
+- Får AI-en ikke til å svare på en del av mottakerne, spørres det om dem igjen neste gang.
+- Rettet: kategorier med nytt navn mistet kjente butikker.
+- CSV-filen har fått en egen kolonne for underkategori.
+
 ## 0.9.1
 
 - Rettet: AI-hjelpen fikk ikke kontakt med Home Assistant («mangler tilgang»).

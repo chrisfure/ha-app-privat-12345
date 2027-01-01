@@ -11,41 +11,79 @@ import re
 import unicodedata
 
 # ---------------------------------------------------------------- kategorier
-# (navn, ikon, gruppe). Gruppe: utgift | inntekt | sparing | overforing
-KATEGORIER = [
-    ("Dagligvarer", "🛒", "utgift"),
-    ("Bolig", "🏠", "utgift"),
-    ("Lån", "🏦", "utgift"),
-    ("Renter og gebyrer", "🧾", "utgift"),
-    ("Strøm", "⚡", "utgift"),
-    ("Bil", "🚗", "utgift"),
-    ("Kollektivtransport", "🚌", "utgift"),
-    ("Barn", "🧸", "utgift"),
-    ("Forsikring", "🛡️", "utgift"),
-    ("Abonnementer", "📺", "utgift"),
-    ("Helse", "💊", "utgift"),
-    ("Personlig pleie", "💇", "utgift"),
-    ("Klær og sko", "👕", "utgift"),
-    ("Hjem og interiør", "🛋️", "utgift"),
-    ("Hus og hage", "🔨", "utgift"),
-    ("Mat ute og kos", "🍕", "utgift"),
-    ("Kafé og kiosk", "☕", "utgift"),
-    ("Fritid og ferie", "✈️", "utgift"),
-    ("Gaver", "🎁", "utgift"),
-    ("Kjæledyr", "🐾", "utgift"),
-    ("Annet", "📦", "utgift"),
-    ("Lønn", "💼", "inntekt"),
-    ("Stønader", "👶", "inntekt"),
-    ("Annen inntekt", "💰", "inntekt"),
-    ("Sparing", "🐷", "sparing"),
-    ("Overføring", "🔁", "overforing"),
+# To nivåer, aldri flere: hovedkategori → underkategorier. Navnene er unike på tvers av nivåene.
+# (hovedkategori, ikon, [(underkategori, ikon), …])
+INNDELING = [
+    ("Mat og drikke", "🛒", [("Dagligvarer", "🛒"), ("Restaurant og takeaway", "🍕"), ("Kafé og kiosk", "☕"), ("Vinmonopolet", "🍷")]),
+    ("Hus og hjem", "🏠", [("Strøm", "⚡"), ("Kommunale avgifter og felleskostnader", "🏘️"), ("Oppussing og hage", "🔨"),
+                           ("Møbler og interiør", "🛋️"), ("Elektronikk", "💻"), ("Alarm", "🚨")]),
+    ("Lån og forsikring", "🏦", [("Boliglån", "🏡"), ("Billån", "🚙"), ("Studielån", "🎓"), ("Forsikring", "🛡️"), ("Renter og gebyrer", "🧾")]),
+    ("Transport", "🚗", [("Lading og drivstoff", "🔌"), ("Bom og parkering", "🅿️"), ("Verksted og bilutstyr", "🔧"), ("Kollektivt", "🚌")]),
+    ("Barn", "🧸", [("Barnehage og SFO", "🎒"), ("Aktiviteter", "⚽"), ("Klær og utstyr", "🍼"), ("Leker", "🪀")]),
+    ("Abonnementer", "📺", [("Strømming", "🎬"), ("Mobil og internett", "📱"), ("Apper og skylagring", "☁️"), ("Aviser", "📰")]),
+    ("Helse og velvære", "💊", [("Lege og tannlege", "🩺"), ("Apotek", "💊"), ("Personlig pleie", "💇"), ("Trening", "🏋️")]),
+    ("Fritid og ferie", "✈️", [("Reise og hotell", "🧳"), ("Sport og utstyr", "🎿"), ("Opplevelser", "🎟️"), ("Bøker og spill", "📚")]),
+    ("Annet", "📦", [("Klær og sko", "👕"), ("Gaver", "🎁"), ("Kjæledyr", "🐾"), ("Diverse", "📦")]),
 ]
-# Kategorier som har byttet navn (gammelt → nytt). Brukes når en eldre database oppgraderes.
+# (navn, ikon, gruppe, hovedkategori eller None). Gruppe: utgift | inntekt | sparing | overforing
+KATEGORIER = [rad for h, hi, under in INNDELING
+              for rad in [(h, hi, "utgift", None), *((u, ui, "utgift", h) for u, ui in under)]] + [
+    ("Lønn", "💼", "inntekt", None),
+    ("Stønader", "👶", "inntekt", None),
+    ("Annen inntekt", "💰", "inntekt", None),
+    ("Sparing", "🐷", "sparing", None),
+    ("Overføring", "🔁", "overforing", None),
+]
+# Kategorier som byttet navn i 0.5.0 (gammelt → nytt)
 NYTT_NAVN = {"Hjem og klær": "Hjem og interiør", "Bil og transport": "Bil"}
-KATEGORI_VERSJON = 2
+# Kategoriene fra før 0.10.0 → den nye inndelingen. De som ble delt opp, peker på hovedkategorien;
+# underkategorien finnes da ut fra butikken (FINERE).
+FLYTT = {
+    "Bolig": "Hus og hjem", "Lån": "Lån og forsikring", "Bil": "Transport", "Kollektivtransport": "Kollektivt",
+    "Helse": "Helse og velvære", "Hjem og interiør": "Møbler og interiør", "Hus og hage": "Oppussing og hage",
+    "Mat ute og kos": "Restaurant og takeaway", "Annet": "Diverse",
+}
+FINERE = {
+    "Kommunale avgifter og felleskostnader": "Husleie, Felleskostnader, Kommunale avgifter, Eiendomsskatt, OBOS, USBL, Boligbyggelag, Feiing, Renovasjon",
+    "Alarm": "Verisure, Sector Alarm",
+    "Elektronikk": "Elkjøp, Power, Komplett, NetOnNet",
+    "Boliglån": "Boliglån", "Billån": "Billån", "Studielån": "Lånekassen, Studielån",
+    "Lading og drivstoff": "Circle K, Esso, Shell, Uno-X, St1, YX, Tesla, Mer, Recharge, Ionity, Kople, Zaptec, Elton, Fortum Charge",
+    "Bom og parkering": "EasyPark, Apcoa, OnePark, Aimo Park, Parkly, BilKey, Parkering, AutoPASS, Fjellinjen, Ferde, Skyttel, Bompenger",
+    "Verksted og bilutstyr": "Mekonomen, Biltema, Vianor, Dekkmann, Statens vegvesen",
+    "Barnehage og SFO": "Barnehage, SFO, AKS",
+    "Aktiviteter": "Spond, Idrettslag, Korps",
+    "Klær og utstyr": "Jollyroom, Babyshop, Name It, Polarn O. Pyret",
+    "Leker": "Lekia, BR-Leker, Ringo, Lekekassen",
+    "Strømming": "Netflix, Spotify, Viaplay, Disney+, Max, TV 2 Play, TV 2, YouTube, Strim, Storytel, BookBeat, NRK",
+    "Mobil og internett": "Telia, Telenor, Talkmore, Chili, MyCall, Ice, Altibox",
+    "Apper og skylagring": "Apple, Google, Google One, iCloud, Nabu Casa, Anthropic, Claude, OpenAI, Microsoft, Dropbox, Adobe, Teslemetry",
+    "Aviser": "Aftenposten, VG+, Schibsted, Amedia",
+    "Trening": "SATS, EVO, Fresh Fitness",
+    "Apotek": "Apotek 1, Vitusapotek, Boots, Apotek, Sunkost",
+    "Lege og tannlege": "Legesenter, Legevakt, Tannlege, Tannhelse, Fysioterapi, Optiker, Specsavers, Brilleland, Lege, Legekontor, "
+                        "Klinikk, Spesialist, Sykehus, Psykolog, Kiropraktor, Naprapat",
+    "Vinmonopolet": "Vinmonopolet",
+    "Reise og hotell": "Norwegian, SAS, Widerøe, Booking.com, Airbnb, Hotell, Scandic, Thon, Strawberry, Duty Free",
+    "Sport og utstyr": "XXL, Intersport, Sport 1, Anton Sport",
+    "Opplevelser": "Kino, Nordisk Film Kino, Odeon, Ticketmaster, Billettservice, Tusenfryd, Badeland, Eventer",
+    "Bøker og spill": "Steam, PlayStation, Nintendo, LEGO, Norli, Ark, Adlibris",
+    "Klær og sko": "Tise",
+}
+_FIN = {navn: under for under, navnene in FINERE.items() for navn in navnene.split(", ")}
+_DELT = {"Bolig", "Lån", "Bil", "Barn", "Abonnementer", "Helse", "Fritid og ferie", "Hjem og interiør", "Mat ute og kos"}
+KATEGORI_VERSJON = 3
+DAGLIGVARER = "Dagligvarer"
 OVERFORING = "Overføring"
 SPARING = "Sparing"
-LAN = "Lån"
+LAN = "Lån og forsikring"
+
+
+def ny_plass(gammel: str, butikk: str | None) -> str:
+    """Kategorien fra før 0.10.0 → ny kategori, så nøyaktig som butikken gjør mulig."""
+    if gammel in _DELT and butikk in _FIN:
+        return _FIN[butikk]
+    return FLYTT.get(gammel, gammel)
 
 # ---------------------------------------------------------------- kjente navn
 # (mønster i ryddet tekst, pent navn, kategori). Lengste mønster vinner.
@@ -213,6 +251,9 @@ KJENTE: list[tuple[str, str, str]] = [
     ("kontantstøtte", "Kontantstøtte", "Stønader"), ("foreldrepenger", "Foreldrepenger", "Stønader"),
     ("nav", "NAV", "Stønader"), ("skatteetaten", "Skatteetaten", "Annen inntekt"),
 ]
+
+# Tabellen over er skrevet med de gamle, grove kategoriene; her får hver butikk sin plass i inndelingen
+KJENTE = [(monster, navn, ny_plass(kat, navn)) for monster, navn, kat in KJENTE]
 
 # Mønstre som sier hva slags sted det er, ikke hvilket. De gir kategori, men navnet hentes
 # fra teksten («Byen trelast» → «Byen Trelast», ikke bare «Trelast»).

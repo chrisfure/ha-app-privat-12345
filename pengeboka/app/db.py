@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS kategorier (
     gruppe      TEXT NOT NULL DEFAULT 'utgift', -- utgift | inntekt | sparing | overforing
     budsjett_ore INTEGER,                       -- per måned, NULL = uten budsjett
     rekkefolge  INTEGER NOT NULL DEFAULT 0,
-    skjult      INTEGER NOT NULL DEFAULT 0
+    skjult      INTEGER NOT NULL DEFAULT 0,
+    forelder_id INTEGER REFERENCES kategorier(id) ON DELETE SET NULL, -- hovedkategorien; NULL = er selv hovedkategori
+    laget_av    TEXT                            -- «AI» når AI-en har laget den
 );
 CREATE TABLE IF NOT EXISTS importer (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -121,7 +123,10 @@ CREATE TABLE IF NOT EXISTS ai_forslag (            -- hva AI-en mener om hver mo
     antall      INTEGER NOT NULL DEFAULT 0,
     status      TEXT NOT NULL,                     -- forslag | godtatt | avvist | ukjent
     laget       TEXT NOT NULL,
-    avgjort_av  TEXT
+    avgjort_av  TEXT,                              -- «AI», ellers den som bestemte (da rører AI-en den aldri igjen)
+    onske       TEXT,                              -- ny underkategori AI-en ønsker seg (under kategori_id)
+    onske_under INTEGER,
+    versjon     INTEGER NOT NULL DEFAULT 1         -- hvilken kategori-inndeling AI-en så
 );
 """
 
@@ -144,7 +149,11 @@ class Database:
     def _migrer(self) -> None:
         """Legger til kolonner som kom i senere versjoner."""
         for tabell, kolonne, typ in (("kontoer", "nummer", "TEXT"), ("transaksjoner", "motkonto", "TEXT"),
-                                     ("transaksjoner", "bank_ref", "TEXT")):
+                                     ("transaksjoner", "bank_ref", "TEXT"),
+                                     ("kategorier", "forelder_id", "INTEGER REFERENCES kategorier(id) ON DELETE SET NULL"),
+                                     ("kategorier", "laget_av", "TEXT"), ("ai_forslag", "onske", "TEXT"),
+                                     ("ai_forslag", "onske_under", "INTEGER"),
+                                     ("ai_forslag", "versjon", "INTEGER NOT NULL DEFAULT 1")):
             finnes = {r[1] for r in self.con.execute(f"PRAGMA table_info({tabell})")}
             if kolonne not in finnes:
                 self.con.execute(f"ALTER TABLE {tabell} ADD COLUMN {kolonne} {typ}")
@@ -155,6 +164,23 @@ class Database:
         if sql and "UNIQUE" in (sql[0] or ""):
             self.con.execute("DROP TABLE kvittering_kobling")
             self.con.executescript(SKJEMA)
+
+    def sikkerhetskopi(self, navn: str) -> None:
+        """Kopi av hele databasen ved siden av den. En kopi som finnes fra før, overskrives ikke."""
+        if self.sti == ":memory:":
+            return
+        kopi = Path(self.sti).with_name(navn)
+        if kopi.exists():
+            return
+        halv = kopi.with_suffix(".halv")
+        halv.unlink(missing_ok=True)
+        with self._lås:
+            mal = sqlite3.connect(halv)
+            try:
+                self.con.backup(mal)
+            finally:
+                mal.close()
+        halv.rename(kopi)
 
     # ---- grunnleggende
     def rader(self, sql: str, args=()) -> list[dict]:

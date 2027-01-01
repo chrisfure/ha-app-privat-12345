@@ -181,8 +181,8 @@ def test_overforinger_telles_riktig(pb, familie):
     assert kategorier["Overføring til sparekonto"] == "Sparing"
     assert kategorier["Overføring fra sparekonto"] == "Sparing"
     assert kategorier["Betaling kredittkort"] == "Overføring"
-    assert kategorier["Avtalegiro lån"] == "Lån"
-    assert kategorier["XXL OSLO"] == "Fritid og ferie"
+    assert kategorier["Avtalegiro lån"] == "Lån og forsikring"
+    assert kategorier["XXL OSLO"] == "Sport og utstyr"
 
 
 def test_skjult_konto_vises_ikke_men_brukes_til_overforinger(pb, familie):
@@ -207,15 +207,15 @@ def test_regel_fra_transaksjon_gjelder_alle_og_nye(pb):
                 "a.csv", k, None, "A")
     t = tx(pb)[0]
     assert t["kategori"] is None
-    hjem = next(c["id"] for c in pb.kategorier() if c["navn"] == "Hjem og interiør")
+    hjem = next(c["id"] for c in pb.kategorier() if c["navn"] == "Møbler og interiør")
     pb.endre_transaksjon(t["id"], {"kategori_id": hjem, "regel": True}, "Voksen 2")
-    assert {x["kategori"] for x in tx(pb)} == {"Hjem og interiør"}
+    assert {x["kategori"] for x in tx(pb)} == {"Møbler og interiør"}
     pb.importer(csv([("2026-11-15", "STUDIO LUNA 999 OSLO", -60000)]), "b.csv", k, None, "A")
-    assert {x["kategori"] for x in tx(pb)} == {"Hjem og interiør"}
+    assert {x["kategori"] for x in tx(pb)} == {"Møbler og interiør"}
     regel = pb.regler()[0]
     assert (regel["monster"], regel["laget_av"], regel["treff"]) == ("studio luna", "Voksen 2", 2)
     pb.slett_regel(regel["id"])
-    assert {x["kategori"] for x in tx(pb)} == {"Hjem og interiør", None}  # den manuelle beholdes
+    assert {x["kategori"] for x in tx(pb)} == {"Møbler og interiør", None}  # den manuelle beholdes
 
 
 def test_manuell_kategori_overstyres_ikke(pb):
@@ -258,7 +258,8 @@ def test_avvik_og_budsjett(pb):
     assert any(t["type"] == "avvik" and "Tibber" in t["tekst"] for t in pb.trenger())
     forslag = pb.foresla_budsjett()
     dagligvarer = next(c["id"] for c in pb.kategorier() if c["navn"] == "Dagligvarer")
-    assert forslag[dagligvarer] == 4000
+    assert forslag[next(c["id"] for c in pb.kategorier() if c["navn"] == "Mat og drikke")] == 4000
+    assert dagligvarer not in forslag   # foreslår per hovedkategori
     pb.lagre_budsjett({str(dagligvarer): "4000", })
     strom = next(c["id"] for c in pb.kategorier() if c["navn"] == "Strøm")
     pb.lagre_budsjett({str(strom): 2500})
@@ -495,7 +496,7 @@ def test_synk_med_matplan(pb):
     t = pb.transaksjon(rader["Kiwi"]["id"])
     assert t["kvittering"]["butikk"] == "Kiwi" and t["kvittering"]["varer"] == 12
     assert matplan.hent_kvittering(pb.db, 7)["varer"][0]["produkt"] == "Melk"
-    dag = next(c for c in pb.maned("2026-10")["kategorier"] if c["navn"] == "Dagligvarer")
+    dag = next(c for h in pb.maned("2026-10")["kategorier"] for c in h["under"] if c["navn"] == "Dagligvarer")
     assert dag["kvitteringer"] == {"av": 3, "har": 1}
 
 
@@ -510,25 +511,25 @@ def test_matplan_ikke_tilkoblet_viser_ingenting(pb):
 
 # ---------------------------------------------------------------- flere kategorier (0.5.0)
 @pytest.mark.parametrize("tekst, belop, navn, kat", [
-    ("Vipps:Ruter", -7500, "Ruter", "Kollektivtransport"),
+    ("Vipps:Ruter", -7500, "Ruter", "Kollektivt"),
     ("Extra sentrum", -28426, "Coop Extra", "Dagligvarer"),
     ("Obs sentrum", -11590, "Obs", "Dagligvarer"),
-    ("Obs bygg sentrum", -320720, "Obs Bygg", "Hus og hage"),
-    ("Byen trelast", -207800, "Byen Trelast", "Hus og hage"),
-    ("Megaflis as avd", -144900, "Megaflis", "Hus og hage"),
-    ("Elektroimportoeren.No", -559690, "Elektroimportøren", "Hus og hage"),
-    ("Clas ohl 2883", -12990, "Clas Ohlson", "Hus og hage"),
+    ("Obs bygg sentrum", -320720, "Obs Bygg", "Oppussing og hage"),
+    ("Byen trelast", -207800, "Byen Trelast", "Oppussing og hage"),
+    ("Megaflis as avd", -144900, "Megaflis", "Oppussing og hage"),
+    ("Elektroimportoeren.No", -559690, "Elektroimportøren", "Oppussing og hage"),
+    ("Clas ohl 2883", -12990, "Clas Ohlson", "Oppussing og hage"),
     ("Cubus 939", -17880, "Cubus", "Klær og sko"),
     ("Euro sko byen", -49900, "Eurosko", "Klær og sko"),
-    ("IKEA furuset", -248400, "IKEA", "Hjem og interiør"),
+    ("IKEA furuset", -248400, "IKEA", "Møbler og interiør"),
     ("Vita 1213 byen", -12530, "Vita", "Personlig pleie"),
     ("7Eleven 7149 ab", -5400, "7-Eleven", "Kafé og kiosk"),
     ("Kaffebrenneriet", -5000, "Kaffebrenneriet", "Kafé og kiosk"),
-    ("Zettle_:Taste Restaurant", -27300, "Taste Restaurant", "Mat ute og kos"),
-    ("Paradis bar", -9000, "Paradis Bar", "Mat ute og kos"),
-    ("Mcd 074 sentrum", -15600, "McDonald's", "Mat ute og kos"),
-    ("Tv 2 No O-24560606", -40900, "TV 2", "Abonnementer"),
-    ("Duty-free 7103", -51280, "Duty Free", "Fritid og ferie"),
+    ("Zettle_:Taste Restaurant", -27300, "Taste Restaurant", "Restaurant og takeaway"),
+    ("Paradis bar", -9000, "Paradis Bar", "Restaurant og takeaway"),
+    ("Mcd 074 sentrum", -15600, "McDonald's", "Restaurant og takeaway"),
+    ("Tv 2 No O-24560606", -40900, "TV 2", "Strømming"),
+    ("Duty-free 7103", -51280, "Duty Free", "Reise og hotell"),
     ("Renter", -233, "Renter", "Renter og gebyrer"),
     ("Renter", 15000, "Renter", "Annen inntekt"),
     ("Paypal_:Ukjent Butikk", -15500, "Ukjent Butikk", None),
@@ -539,7 +540,7 @@ def test_flere_kategorier(tekst, belop, navn, kat):
 
 
 def test_kategoriene_finnes_og_er_unike():
-    navn = [n for n, _, _ in regler.KATEGORIER]
+    navn = [k[0] for k in regler.KATEGORIER]
     assert len(navn) == len(set(navn))
     assert {k for _, _, k in regler.KJENTE} <= set(navn)
 
@@ -569,16 +570,16 @@ def test_oppgradering_fra_gamle_kategorier(tmp_path):
     pb = Pengeboka(Database(sti))
     kat = {k["navn"]: k for k in pb.kategorier()}
     assert "Hjem og klær" not in kat and "Bil og transport" not in kat
-    assert kat["Hjem og interiør"]["id"] == hjem and kat["Hjem og interiør"]["budsjett_ore"] == 300000
-    assert {"Kollektivtransport", "Klær og sko", "Hus og hage", "Kafé og kiosk", "Gaver"} <= set(kat)
+    assert kat["Møbler og interiør"]["id"] == hjem and kat["Møbler og interiør"]["budsjett_ore"] == 300000
+    assert {"Kollektivt", "Klær og sko", "Oppussing og hage", "Kafé og kiosk", "Gaver"} <= set(kat)
     rader = {t["tekst"]: t for t in pb.transaksjoner({})["transaksjoner"]}
-    assert (rader["Vipps:Ruter"]["motpart"], rader["Vipps:Ruter"]["kategori"]) == ("Ruter", "Kollektivtransport")
+    assert (rader["Vipps:Ruter"]["motpart"], rader["Vipps:Ruter"]["kategori"]) == ("Ruter", "Kollektivt")
     assert rader["Cubus 939"]["kategori"] == "Klær og sko"
-    assert rader["Maxbo byen"]["kategori"] == "Hjem og interiør"          # valgt for hånd – beholdes
+    assert rader["Maxbo byen"]["kategori"] == "Møbler og interiør"          # valgt for hånd – beholdes
     assert (rader["7Eleven 7149 ab"]["motpart"], rader["7Eleven 7149 ab"]["kategori"]) == ("7-Eleven", "Kafé og kiosk")
     assert pb.db.merknader().get("fast:Ruter") == "nei"
     # Kjøres bare én gang
-    pb.db.kjor("UPDATE kategorier SET navn = 'Bil og transport' WHERE navn = 'Bil'")
+    pb.db.kjor("UPDATE kategorier SET navn = 'Bil og transport' WHERE navn = 'Transport'")
     Pengeboka(pb.db)
     assert pb.db.verdi("SELECT COUNT(*) FROM kategorier WHERE navn = 'Bil og transport'") == 1
 
@@ -613,7 +614,7 @@ def test_periode_over_flere_maneder(pb, familie):
     assert p["inn"] == okt["inn"] + 3_000_000
     assert p["ut"] == okt["ut"] + 100_000
     assert p["igjen"] == p["inn"] - p["ut"] - p["sparing"]
-    dagligvarer = next(c for c in p["kategorier"] if c["navn"] == "Dagligvarer")
+    dagligvarer = next(c for h in p["kategorier"] for c in h["under"] if c["navn"] == "Dagligvarer")
     assert dagligvarer["brukt"] == 180_000 and dagligvarer["serie"] == [40_000, 60_000, 80_000]
     assert dagligvarer["snitt"] == 60_000 and dagligvarer["topp"]["maned"] == "2026-10"
     assert pb.periode("2026-10", "2026-08")["fra"] == "2026-08"  # snus hvis feil vei

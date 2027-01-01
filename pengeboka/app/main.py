@@ -79,6 +79,12 @@ def endre_kategori(r, kid):
     return {"kategori": PB.lagre_kategori(r.json(), int(kid))}
 
 
+@route("POST", r"/api/kategorier/(\d+)/flytt-til")
+def slaa_sammen_kategori(r, kid):
+    PB.slaa_sammen(int(kid), int(r.json().get("til") or 0))
+    return {"kategorier": PB.kategorier()}
+
+
 @route("GET", r"/api/budsjett")
 def budsjett(r):
     return PB.budsjett()
@@ -230,7 +236,7 @@ def kvittering(r, mid):
 # ---------------------------------------------------------------- AI-hjelp til kategorier (ai.py)
 def _ai_svar(med_oppgaver: bool = False):
     d = {"oppgave": PB.db.innstilling("ai_oppgave"), "auto": PB.db.innstilling("ai_auto", True),
-         "nye": PB.db.innstilling("ai_nye", True), "jobb": ai.JOBB.info(), "sist": PB.db.innstilling("ai_sist"),
+         "lag": PB.db.innstilling("ai_lag", True), "nye": PB.db.innstilling("ai_nye", True), "jobb": ai.JOBB.info(), "sist": PB.db.innstilling("ai_sist"),
          "tall": PB.ai_tall()}
     if med_oppgaver:
         try:
@@ -253,7 +259,7 @@ def ai_oppsett(r):
         if e and not re.fullmatch(r"ai_task\.[a-z0-9_]+", e):
             raise Feil("Ugyldig AI-oppgave")
         PB.db.sett_innstilling("ai_oppgave", e or None)
-    for k in ("auto", "nye"):
+    for k in ("auto", "nye", "lag"):
         if k in d:
             PB.db.sett_innstilling(f"ai_{k}", bool(d[k]))
     return _ai_svar()
@@ -286,6 +292,11 @@ def ai_forslag_svar(r):
     kid = d.get("kategori_id")
     n = PB.svar_ai(nokler, bool(d.get("godta")), int(kid) if kid not in (None, "") else None, r.bruker)
     return {"endret": n, "forslag": PB.ai_forslag(), "tall": PB.ai_tall()}
+
+
+@route("GET", r"/api/ai/logg")
+def ai_logg(r):
+    return {**PB.ai_logg(), "valg": PB.kategorier(alle=False)}
 
 
 @route("DELETE", r"/api/ai")

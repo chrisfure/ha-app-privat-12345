@@ -14,6 +14,7 @@ import os
 import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta
+from difflib import SequenceMatcher
 from statistics import median
 from zoneinfo import ZoneInfo
 
@@ -58,6 +59,28 @@ def _dager_i(ym: str) -> int:
     return calendar.monthrange(y, m)[1]
 
 
+# Grenser for AI-en: hva som skal til før den får lage en underkategori selv
+AI_VERSJON = 2            # økes når inndelingen endres, så AI-en ser på alt én gang til
+AI_MIN_MOTTAKERE = 2
+AI_MIN_KJOP = 4
+AI_MAKS_NYE = 5           # per gjennomgang
+AI_MAKS_TOTALT = 15
+AI_MAKS_UNDER = 10        # underkategorier under én hovedkategori
+
+
+def _kategorinavn(v) -> str | None:
+    """Et brukbart kategorinavn fra AI-en, eller None."""
+    navn = re.sub(r"\s+", " ", str(v or "")).strip(" .,\"'«»")
+    if not re.fullmatch(r"[A-Za-zÆØÅæøåÉéÜüÖöÄä][A-Za-zÆØÅæøåÉéÜüÖöÄä &/-]{2,29}", navn) or navn.lower() in ("null", "none", "ingen", "ukjent"):
+        return None
+    return navn[0].upper() + navn[1:]
+
+
+def _ligner(a: str, b: str) -> bool:
+    a, b = (re.sub(r"[^a-zæøå]", "", x.lower().replace("&", "og")) for x in (a, b))
+    return bool(a and b) and (a == b or SequenceMatcher(None, a, b).ratio() >= 0.85)
+
+
 class Pengeboka:
     def __init__(self, db: Database, tz: str | None = None):
         self.db = db
@@ -70,44 +93,102 @@ class Pengeboka:
     # ------------------------------------------------------------ oppstart
     def _standard(self) -> None:
         if not self.db.verdi("SELECT COUNT(*) FROM kategorier"):
-            for i, (navn, ikon, gruppe) in enumerate(regler.KATEGORIER):
-                self.db.kjor("INSERT INTO kategorier(navn, ikon, gruppe, rekkefolge) VALUES(?,?,?,?)", (navn, ikon, gruppe, i))
+            self._lag_inndeling()
             self.db.sett_innstilling("kategori_versjon", regler.KATEGORI_VERSJON)
             return
         if (self.db.innstilling("kategori_versjon") or 1) < regler.KATEGORI_VERSJON:
             self._oppgrader_kategorier()
 
+    def _lag_inndeling(self) -> None:
+        """Lager hoved- og underkategoriene som mangler, og setter plass og rekkefølge på de innebygde."""
+        c = self.db.con
+        finnes = {r[1].casefold(): (r[0], r[2]) for r in c.execute("SELECT id, navn, gruppe FROM kategorier")}
+        ider: dict[str, int] = {}
+        for i, (navn, ikon, gruppe, hoved) in enumerate(regler.KATEGORIER):
+            kid, g = finnes.get(navn.casefold(), (None, None))
+            if kid and g != gruppe:  # samme navn i en annen gruppe: den gamle viker
+                c.execute("UPDATE kategorier SET navn = ? WHERE id = ?", (f"{navn} ({g})", kid))
+                kid = None
+            if kid:
+                c.execute("UPDATE kategorier SET navn = ?, forelder_id = ?, rekkefolge = ? WHERE id = ?",
+                          (navn, ider.get(hoved), i, kid))
+            else:
+                kid = c.execute("INSERT INTO kategorier(navn, ikon, gruppe, forelder_id, rekkefolge) VALUES(?,?,?,?,?)",
+                                (navn, ikon, gruppe, ider.get(hoved), i)).lastrowid
+            ider[navn] = kid
+
     def _oppgrader_kategorier(self) -> None:
-        """Nye kategorier og flere kjente butikker i en database fra en eldre versjon.
-        Valg gjort for hånd og egne regler beholdes; resten sorteres på nytt."""
-        ikoner = {n: i for n, i, _ in regler.KATEGORIER}
+        """Flytter alt til den nye inndelingen. Valg gjort for hånd, egne regler, AI-svar og budsjetter følger med.
+        Databasen kopieres først, og alt skjer i én transaksjon: enten flyttes alt, eller ingenting."""
+        gammel_versjon = self.db.innstilling("kategori_versjon") or 1
+        self.db.sikkerhetskopi("pengeboka-for-0.10.0.db")
+        ikoner = {n: i for n, i, _, _ in regler.KATEGORIER}
         with self.db.transaksjon():
             c = self.db.con
-            for gammel, ny in regler.NYTT_NAVN.items():
-                if c.execute("SELECT 1 FROM kategorier WHERE navn = ?", (gammel,)).fetchone() and \
-                        not c.execute("SELECT 1 FROM kategorier WHERE navn = ?", (ny,)).fetchone():
-                    c.execute("UPDATE kategorier SET navn = ?, ikon = ? WHERE navn = ?", (ny, ikoner[ny], gammel))
-            finnes = {r[0] for r in c.execute("SELECT navn FROM kategorier")}
-            for navn, ikon, gruppe in regler.KATEGORIER:
-                if navn not in finnes:
-                    c.execute("INSERT INTO kategorier(navn, ikon, gruppe) VALUES(?,?,?)", (navn, ikon, gruppe))
-            orden = {n: i for i, (n, _, _) in enumerate(regler.KATEGORIER)}
+            if gammel_versjon < 2:
+                for gammel, ny in regler.NYTT_NAVN.items():
+                    if c.execute("SELECT 1 FROM kategorier WHERE navn = ?", (gammel,)).fetchone() and \
+                            not c.execute("SELECT 1 FROM kategorier WHERE navn = ?", (ny,)).fetchone():
+                        c.execute("UPDATE kategorier SET navn = ? WHERE navn = ?", (ny, gammel))
+                self._bedre_navn()
+            # Raden beholdes og får nytt navn, så alt som peker på den, følger med av seg selv
+            for gammel, ny in regler.FLYTT.items():
+                rad = c.execute("SELECT id, budsjett_ore FROM kategorier WHERE navn = ? AND gruppe = 'utgift'", (gammel,)).fetchone()
+                if not rad:
+                    continue
+                opptatt = next((r for r in c.execute("SELECT id, navn, gruppe, budsjett_ore FROM kategorier").fetchall()
+                                if r["navn"].casefold() == ny.casefold()), None)
+                if opptatt and opptatt["gruppe"] == "utgift":  # dere hadde laget en med det navnet selv
+                    self._flytt_innhold(rad["id"], opptatt["id"])
+                    c.execute("DELETE FROM kategorier WHERE id = ?", (rad["id"],))
+                elif not opptatt:
+                    c.execute("UPDATE kategorier SET navn = ?, ikon = ? WHERE id = ?", (ny, ikoner[ny], rad["id"]))
+            self._lag_inndeling()
+            # Egne kategorier blir hovedkategorier etter de innebygde
+            innebygd = {n for n, _, _, _ in regler.KATEGORIER}
             for kid, navn in c.execute("SELECT id, navn FROM kategorier").fetchall():
-                c.execute("UPDATE kategorier SET rekkefolge = ? WHERE id = ?", (orden.get(navn, 100 + kid), kid))
-            # Bedre navn på mottakere (f.eks. «Vipps: Ruter» → «Ruter»); valg for faste trekk følger med
-            gamle = c.execute("SELECT id, tekst, motpart FROM transaksjoner").fetchall()
-            bytte: dict[str, set[str]] = {}
-            for tid, tekst, gml in gamle:
-                ny = regler.motpart(tekst)[:80]
-                bytte.setdefault(gml, set()).add(ny)
-                if ny != gml:
-                    c.execute("UPDATE transaksjoner SET motpart = ? WHERE id = ?", (ny, tid))
-            for gml, nye in bytte.items():
-                if len(nye) == 1 and gml not in nye:
-                    ny = next(iter(nye))
-                    c.execute("UPDATE OR IGNORE merknader SET nokkel = ? WHERE nokkel = ?", (f"fast:{ny}", f"fast:{gml}"))
+                if navn not in innebygd:
+                    c.execute("UPDATE kategorier SET rekkefolge = ? WHERE id = ?", (1000 + kid, kid))
+            # Et budsjett på en hovedkategori gjelder alt under den: legg til det underkategoriene allerede har
+            c.execute("""UPDATE kategorier SET budsjett_ore = budsjett_ore + (
+                             SELECT COALESCE(SUM(u.budsjett_ore), 0) FROM kategorier u WHERE u.forelder_id = kategorier.id)
+                         WHERE forelder_id IS NULL AND budsjett_ore IS NOT NULL""")
+            c.execute("UPDATE kategorier SET skjult = 0 WHERE id IN (SELECT forelder_id FROM kategorier WHERE skjult = 0)")
+            self._finere_plass()
+            c.execute("INSERT INTO innstillinger(nokkel, verdi) VALUES('kategori_versjon', ?) "
+                      "ON CONFLICT(nokkel) DO UPDATE SET verdi = excluded.verdi", (str(regler.KATEGORI_VERSJON),))
         self.kategoriser_alle()
-        self.db.sett_innstilling("kategori_versjon", regler.KATEGORI_VERSJON)
+
+    def _finere_plass(self) -> None:
+        """Det som ligger rett på en hovedkategori, får underkategori når butikken er kjent og hører hjemme der."""
+        c = self.db.con
+        under = {r["navn"]: (r["id"], r["forelder_id"]) for r in
+                 c.execute("SELECT id, navn, forelder_id FROM kategorier WHERE forelder_id IS NOT NULL")}
+
+        def finn(tekst, hoved):
+            k = regler.kjent(regler.rydd(tekst))
+            kid, f = under.get(k[1], (None, None)) if k else (None, None)
+            return kid if f == hoved else None
+        for tabell, nokkel, felt, hvor in (("transaksjoner", "id", "tekst", "AND kilde = 'manuell'"),
+                                           ("regler", "id", "monster", ""), ("ai_forslag", "nokkel", "motpart", "")):
+            for r in c.execute(f"SELECT {nokkel} AS n, {felt} AS tekst, kategori_id FROM {tabell} WHERE kategori_id IN "
+                               f"(SELECT forelder_id FROM kategorier WHERE forelder_id IS NOT NULL) {hvor}").fetchall():
+                ny = finn(r["tekst"], r["kategori_id"])
+                if ny:
+                    c.execute(f"UPDATE {tabell} SET kategori_id = ? WHERE {nokkel} = ?", (ny, r["n"]))
+
+    def _bedre_navn(self) -> None:
+        """Bedre navn på mottakere (f.eks. «Vipps: Ruter» → «Ruter»); valg for faste trekk følger med."""
+        c = self.db.con
+        bytte: dict[str, set[str]] = {}
+        for tid, tekst, gml in c.execute("SELECT id, tekst, motpart FROM transaksjoner").fetchall():
+            ny = regler.motpart(tekst)[:80]
+            bytte.setdefault(gml, set()).add(ny)
+            if ny != gml:
+                c.execute("UPDATE transaksjoner SET motpart = ? WHERE id = ?", (ny, tid))
+        for gml, nye in bytte.items():
+            if len(nye) == 1 and gml not in nye:
+                c.execute("UPDATE OR IGNORE merknader SET nokkel = ? WHERE nokkel = ?", (f"fast:{next(iter(nye))}", f"fast:{gml}"))
 
     # ------------------------------------------------------------ kontoer
     def kontoer(self) -> list[dict]:
@@ -164,8 +245,56 @@ class Pengeboka:
 
     # ------------------------------------------------------------ kategorier
     def kategorier(self, alle: bool = True) -> list[dict]:
-        sql = "SELECT * FROM kategorier" + ("" if alle else " WHERE skjult = 0") + " ORDER BY rekkefolge, id"
-        return self.db.rader(sql)
+        """Hovedkategoriene i rekkefølge, hver fulgt av underkategoriene sine."""
+        rader = self.db.rader("SELECT k.*, h.navn AS hoved FROM kategorier k LEFT JOIN kategorier h ON h.id = k.forelder_id"
+                              + ("" if alle else " WHERE k.skjult = 0") + " ORDER BY k.rekkefolge, k.id")
+        ider = {k["id"] for k in rader}
+        under: dict[int, list[dict]] = defaultdict(list)
+        for k in rader:
+            if k["forelder_id"] in ider:
+                under[k["forelder_id"]].append(k)
+        return [x for k in rader if k["forelder_id"] not in ider for x in (k, *under[k["id"]])]
+
+    def _kat_map(self) -> dict[str, int]:
+        """Innebygd navn → id. Husker kategorier dere har gitt nytt navn eller slått sammen med en annen."""
+        gyldige = {r["navn"]: r["id"] for r in self.db.rader("SELECT id, navn FROM kategorier")}
+        ider = set(gyldige.values())
+        return {**{n: i for n, i in (self.db.innstilling("kategori_alias") or {}).items() if i in ider}, **gyldige}
+
+    def _familie(self, kid: int) -> list[int]:
+        """Kategorien selv og underkategoriene dens."""
+        return [kid, *(r["id"] for r in self.db.rader("SELECT id FROM kategorier WHERE forelder_id = ?", (kid,)))]
+
+    def _flytt_innhold(self, fra: int, til: int) -> None:
+        c = self.db.con
+        for tabell, felt in (("transaksjoner", "kategori_id"), ("regler", "kategori_id"), ("ai_forslag", "kategori_id"),
+                             ("ai_forslag", "forrige_id"), ("ai_forslag", "onske_under")):
+            c.execute(f"UPDATE {tabell} SET {felt} = ? WHERE {felt} = ?", (til, fra))
+        sum_ = c.execute("SELECT SUM(budsjett_ore) FROM kategorier WHERE id IN (?, ?)", (fra, til)).fetchone()[0]
+        c.execute("UPDATE kategorier SET budsjett_ore = ? WHERE id = ?", (sum_, til))
+
+    def _husk_alias(self, navn: str, fra: int, til: int) -> None:
+        alias = {n: (til if i == fra else i) for n, i in (self.db.innstilling("kategori_alias") or {}).items()}
+        alias[navn] = til
+        self.db.sett_innstilling("kategori_alias", alias)
+
+    def slaa_sammen(self, fra: int, til: int) -> None:
+        """Flytter alt fra en kategori til en annen og fjerner den første."""
+        a = self.db.rad("SELECT * FROM kategorier WHERE id = ?", (fra,))
+        b = self.db.rad("SELECT * FROM kategorier WHERE id = ?", (til,))
+        if not a or not b or fra == til:
+            raise Feil("Velg en annen kategori å flytte til")
+        if a["gruppe"] != b["gruppe"] or a["gruppe"] == "overforing":
+            raise Feil("Kategoriene må være av samme type")
+        if a["navn"] == regler.DAGLIGVARER:
+            raise Feil("Dagligvarer brukes av Matplan og kan ikke slås sammen med en annen")
+        if self.db.verdi("SELECT 1 FROM kategorier WHERE forelder_id = ?", (fra,)):
+            raise Feil("Flytt underkategoriene først")
+        with self.db.transaksjon():
+            self._flytt_innhold(fra, til)
+            self._husk_alias(a["navn"], fra, til)
+            self.db.con.execute("DELETE FROM kategorier WHERE id = ?", (fra,))
+        self.kategoriser_alle()
 
     def _kat_id(self, navn: str) -> int | None:
         return self.db.verdi("SELECT id FROM kategorier WHERE navn = ?", (navn,))
@@ -180,13 +309,23 @@ class Pengeboka:
         budsjett_ore = None if budsjett in (None, "") else int(round(float(str(budsjett).replace(",", ".").replace(" ", "")) * 100))
         if budsjett_ore is not None and budsjett_ore < 0:
             raise Feil("Budsjettet kan ikke være negativt")
+        forelder = int(d["forelder_id"]) if d.get("forelder_id") not in (None, "") else None
+        if forelder is not None:
+            f = self.db.rad("SELECT * FROM kategorier WHERE id = ?", (forelder,))
+            if not f or f["forelder_id"] or forelder == kid:
+                raise Feil("Velg en hovedkategori å legge den under")
+            egen = self.db.verdi("SELECT gruppe FROM kategorier WHERE id = ?", (kid,)) if kid else gruppe
+            if f["gruppe"] != "utgift" or egen != "utgift":
+                raise Feil("Bare utgifter kan ha underkategorier")
+            if kid and self.db.verdi("SELECT 1 FROM kategorier WHERE forelder_id = ?", (kid,)):
+                raise Feil("Kategorien har egne underkategorier og må være en hovedkategori")
         if kid is None:
             if not navn:
                 raise Feil("Gi kategorien et navn")
             if self._kat_id(navn):
                 raise Feil("Det finnes allerede en kategori med det navnet")
-            kid = self.db.kjor("INSERT INTO kategorier(navn, ikon, gruppe, budsjett_ore, rekkefolge) VALUES(?,?,?,?,?)",
-                               (navn, ikon, gruppe, budsjett_ore, (self.db.verdi("SELECT MAX(rekkefolge) FROM kategorier") or 0) + 1))
+            kid = self.db.kjor("INSERT INTO kategorier(navn, ikon, gruppe, budsjett_ore, forelder_id, rekkefolge) VALUES(?,?,?,?,?,?)",
+                               (navn, ikon, gruppe, budsjett_ore, forelder, (self.db.verdi("SELECT MAX(rekkefolge) FROM kategorier") or 0) + 1))
         else:
             gml = self.db.rad("SELECT * FROM kategorier WHERE id = ?", (kid,))
             if not gml:
@@ -195,10 +334,15 @@ class Pengeboka:
                 raise Feil("Overføring kan ikke endres")
             if navn and navn != gml["navn"] and self._kat_id(navn):
                 raise Feil("Det finnes allerede en kategori med det navnet")
-            self.db.kjor("UPDATE kategorier SET navn = ?, ikon = ?, budsjett_ore = ?, skjult = ? WHERE id = ?",
+            if navn and navn != gml["navn"]:
+                if gml["navn"] == regler.DAGLIGVARER:
+                    raise Feil("Dagligvarer brukes av Matplan og må beholde navnet")
+                self._husk_alias(gml["navn"], kid, kid)
+            self.db.kjor("UPDATE kategorier SET navn = ?, ikon = ?, budsjett_ore = ?, skjult = ?, forelder_id = ? WHERE id = ?",
                          (navn or gml["navn"], ikon if d.get("ikon") else gml["ikon"],
                           budsjett_ore if "budsjett" in d else gml["budsjett_ore"],
-                          1 if d.get("skjult", gml["skjult"]) else 0, kid))
+                          1 if d.get("skjult", gml["skjult"]) else 0,
+                          forelder if "forelder_id" in d else gml["forelder_id"], kid))
         return self.db.rad("SELECT * FROM kategorier WHERE id = ?", (kid,))
 
     def lagre_budsjett(self, budsjett: dict) -> None:
@@ -503,7 +647,8 @@ class Pengeboka:
         """Gir kategori til alt som ikke er satt for hånd eller er en overføring.
         Rekkefølge: egne regler → godtatte AI-forslag (per mottaker) → innebygde regler."""
         egne = self._egne_regler()
-        kat = {k["navn"]: k["id"] for k in self.kategorier()}
+        kat = self._kat_map()
+        bare_inn = {k["id"] for k in self.kategorier() if k["gruppe"] == "inntekt"}
         ai_kat = {r["nokkel"]: r["kategori_id"] for r in self.db.rader(
             "SELECT nokkel, kategori_id FROM ai_forslag WHERE status = 'godtatt' AND kategori_id IS NOT NULL")}
         rader = self.db.rader("SELECT id, tekst, motpart, belop_ore, kategori_id, kilde, regel_id FROM transaksjoner "
@@ -513,29 +658,35 @@ class Pengeboka:
                 navn, rid = regler.kategoriser(t["tekst"], t["belop_ore"], egne)
                 kid = kat.get(navn) if navn else None
                 kilde = ("regel" if rid else "kjent") if kid else None
-                if not rid and (t["motpart"] or "").lower() in ai_kat:
-                    kid, kilde = ai_kat[(t["motpart"] or "").lower()], "ai"
+                fra_ai = None if rid else ai_kat.get((t["motpart"] or "").lower())
+                if fra_ai and not (t["belop_ore"] < 0 and fra_ai in bare_inn):  # penger ut er aldri inntekt
+                    kid, kilde = fra_ai, "ai"
                 if (kid, kilde, rid) != (t["kategori_id"], t["kilde"], t["regel_id"]):
                     self.db.con.execute("UPDATE transaksjoner SET kategori_id = ?, kilde = ?, regel_id = ? WHERE id = ?",
                                         (kid, kilde, rid, t["id"]))
 
     # ------------------------------------------------------------ AI-hjelp (se ai.py)
+    LAAST = "(a.status IN ('godtatt', 'avvist') AND a.avgjort_av IS NOT 'AI')"   # bestemt av dere – AI-en rører den aldri
+
     def ai_grupper(self, alle: bool = False) -> list[dict]:
-        """Mottakere AI-en kan se på: transaksjoner som ikke er satt for hånd, av egen regel eller er
-        overføringer. alle=False hopper over mottakere AI-en allerede har svart på."""
+        """Mottakere AI-en kan se på: transaksjoner som ikke er satt for hånd, av egen regel eller er overføringer.
+        Mottakere dere har bestemt selv, er aldri med. alle=False hopper også over dem AI-en har svart på."""
         rader = self.db.rader("""
-            SELECT lower(t.motpart) AS nokkel, t.motpart, t.tekst, t.belop_ore, t.kategori_id, c.navn AS kat
+            SELECT lower(t.motpart) AS nokkel, t.motpart, t.tekst, t.belop_ore, t.kategori_id, t.kilde, c.navn AS kat
             FROM transaksjoner t LEFT JOIN kategorier c ON c.id = t.kategori_id
             WHERE (t.kilde IS NULL OR t.kilde IN ('kjent', 'ai')) AND t.par_id IS NULL
               AND (c.gruppe IS NULL OR c.gruppe != 'overforing') ORDER BY t.dato DESC""")
-        sett = set() if alle else {r["nokkel"] for r in self.db.rader("SELECT nokkel FROM ai_forslag")}
+        sett = {r["nokkel"] for r in self.db.rader(
+            f"SELECT nokkel FROM ai_forslag a WHERE {self.LAAST}" + ("" if alle else " OR a.versjon >= ?"),
+            () if alle else (AI_VERSJON,))}
         grupper: dict[str, dict] = {}
         for r in rader:
             if r["nokkel"] in sett or not r["nokkel"]:
                 continue
             g = grupper.setdefault(r["nokkel"], {"nokkel": r["nokkel"], "motpart": r["motpart"], "eksempel": regler.rydd(r["tekst"]) or r["tekst"],
-                                                 "belop": [], "kat": defaultdict(int), "navn": {}})
+                                                 "belop": [], "kat": defaultdict(int), "navn": {}, "fra_ai": False})
             g["belop"].append(r["belop_ore"])
+            g["fra_ai"] = g["fra_ai"] or r["kilde"] == "ai"
             if r["kategori_id"]:
                 g["kat"][r["kategori_id"]] += 1
                 g["navn"][r["kategori_id"]] = r["kat"]
@@ -544,92 +695,186 @@ class Pengeboka:
             b = sorted(g["belop"])
             naa = max(g["kat"], key=g["kat"].get) if g["kat"] else None
             ut.append({"nokkel": g["nokkel"], "motpart": g["motpart"], "eksempel": g["eksempel"], "antall": len(b),
-                       "typisk_ore": b[len(b) // 2], "naa_id": naa, "naa": g["navn"].get(naa)})
+                       "typisk_ore": b[len(b) // 2], "naa_id": naa, "naa": g["navn"].get(naa), "fra_ai": g["fra_ai"]})
         ut.sort(key=lambda g: -g["antall"])
         return ut
 
+    def ai_laerdom(self) -> list[dict]:
+        """Det dere har bestemt selv – AI-en får se det som eksempler, så den retter seg etter dere."""
+        return self.db.rader(f"""
+            SELECT a.motpart, a.kategori_id, k.navn AS kategori FROM ai_forslag a JOIN kategorier k ON k.id = a.kategori_id
+            WHERE a.status = 'godtatt' AND {self.LAAST} UNION ALL
+            SELECT r.monster, r.kategori_id, k.navn FROM regler r JOIN kategorier k ON k.id = r.kategori_id LIMIT 30""")
+
+    def ai_onsker(self) -> list[str]:
+        return [r["onske"] for r in self.db.rader(
+            "SELECT onske, COUNT(*) AS n FROM ai_forslag WHERE onske IS NOT NULL GROUP BY onske ORDER BY n DESC LIMIT 20")]
+
     def lagre_ai_svar(self, grupper: list[dict], svar: list[dict]) -> dict:
-        """Lagrer AI-ens svar for en porsjon. Sikre svar for mottakere uten kategori brukes med en gang
-        (hvis ai_auto er på); alt som ville endret en kategori blir et forslag."""
-        gyldige = {k["id"]: k for k in self.kategorier() if k["gruppe"] in ("utgift", "inntekt", "sparing")}
+        """Lagrer AI-ens svar for en porsjon. Jobber AI-en selvstendig (ai_auto), brukes svaret med en gang når den er
+        sikker nok; ellers blir det et forslag. Kravet er høyest når den vil bytte ut en kategori appen kjenner."""
+        kats = {k["id"]: k for k in self.kategorier() if k["gruppe"] in ("utgift", "inntekt", "sparing")}
         auto = self.db.innstilling("ai_auto", True)
+        lag = auto and self.db.innstilling("ai_lag", True)
+        dagligvarer = self._kat_map().get(regler.DAGLIGVARER)
         per_nr = {}
         for x in svar:
             try:
                 per_nr[int(x.get("nr"))] = x
             except (TypeError, ValueError):
                 continue
+
+        def hoved(kid):
+            return (kats[kid]["forelder_id"] or kid) if kid in kats else None
         n = {"forslag": 0, "brukt": 0}
         with self.db.transaksjon():
+            c = self.db.con
             for i, g in enumerate(grupper, 1):
+                if c.execute(f"SELECT 1 FROM ai_forslag a WHERE a.nokkel = ? AND {self.LAAST}", (g["nokkel"],)).fetchone():
+                    continue  # rettet av dere mens AI-en tenkte
                 x = per_nr.get(i) or {}
                 try:
                     kid = int(x.get("kategori")) if x.get("kategori") not in (None, "", "null") else None
                 except (TypeError, ValueError):
                     kid = None
-                k = gyldige.get(kid)
+                k, naa = kats.get(kid), g["naa_id"]
                 # Inn skal være inntekt, ut skal være utgift eller sparing – ellers har AI-en bommet
                 if k and ((g["typisk_ore"] > 0) != (k["gruppe"] == "inntekt")):
                     k = None
+                # Matbutikker appen kjenner, blir stående: Matplan kobler kvitteringer mot dem
+                if k and naa and naa == dagligvarer and not g.get("fra_ai"):
+                    k, x = kats[naa], {**x, "ny": None}
                 sikkerhet = str(x.get("sikkerhet") or "lav").lower().replace("hoy", "høy")
                 sikkerhet = sikkerhet if sikkerhet in SIKKERHET else "lav"
+                onske = _kategorinavn(x.get("ny")) if lag and k and k["gruppe"] == "utgift" and sikkerhet != "lav" else None
+                onske_under = hoved(k["id"]) if onske else None
+                # Et svar på hovedkategorien skal ikke ta bort en underkategori vi allerede har der
+                if k and naa and not k["forelder_id"] and hoved(naa) == k["id"]:
+                    k = kats[naa]
+                kjent_annen = naa is not None and not g.get("fra_ai") and k and hoved(naa) != hoved(k["id"])
+                nok = sikkerhet == "høy" or (sikkerhet == "middels" and not kjent_annen)
                 if not k:
                     status = "ukjent"
-                elif k["id"] == g["naa_id"]:
+                elif k["id"] == naa:
                     status = "godtatt"          # enig med det som står der allerede
-                elif auto and sikkerhet == "høy" and g["naa_id"] is None:
+                elif auto and nok:
                     status = "godtatt"
                     n["brukt"] += 1
                 else:
                     status = "forslag"
                     n["forslag"] += 1
-                self.db.con.execute("""
-                    INSERT INTO ai_forslag(nokkel, motpart, kategori_id, forrige_id, sikkerhet, grunn, antall, status, laget, avgjort_av)
-                    VALUES(?,?,?,?,?,?,?,?,?,?)
-                    ON CONFLICT(nokkel) DO UPDATE SET kategori_id = excluded.kategori_id, forrige_id = excluded.forrige_id,
-                        sikkerhet = excluded.sikkerhet, grunn = excluded.grunn, antall = excluded.antall,
-                        status = CASE WHEN ai_forslag.status = 'avvist' AND ai_forslag.kategori_id IS excluded.kategori_id
-                                      THEN 'avvist' ELSE excluded.status END,
-                        laget = excluded.laget, avgjort_av = excluded.avgjort_av""",
-                    (g["nokkel"], g["motpart"], k["id"] if k else None, g["naa_id"], sikkerhet,
-                     str(x.get("grunn") or "")[:120], g["antall"], status, naa_iso(), "AI" if status == "godtatt" else None))
+                if onske and status != "godtatt":
+                    onske = onske_under = None
+                # Var kategorien fra AI-en selv, husker vi fortsatt den som sto der opprinnelig. Et vagt nytt svar
+                # fjerner ikke et godt gammelt.
+                if g.get("fra_ai") and status in ("ukjent", "forslag"):
+                    n["forslag"] -= status == "forslag"
+                    c.execute("UPDATE ai_forslag SET versjon = ? WHERE nokkel = ?", (AI_VERSJON, g["nokkel"]))
+                    continue
+                c.execute("""
+                    INSERT INTO ai_forslag(nokkel, motpart, kategori_id, forrige_id, sikkerhet, grunn, antall, status, laget,
+                                           avgjort_av, onske, onske_under, versjon)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    ON CONFLICT(nokkel) DO UPDATE SET kategori_id = excluded.kategori_id,
+                        forrige_id = CASE WHEN ? THEN ai_forslag.forrige_id ELSE excluded.forrige_id END,
+                        sikkerhet = excluded.sikkerhet, grunn = excluded.grunn, antall = excluded.antall, status = excluded.status,
+                        laget = excluded.laget, avgjort_av = excluded.avgjort_av, onske = excluded.onske,
+                        onske_under = excluded.onske_under, versjon = excluded.versjon""",
+                          (g["nokkel"], g["motpart"], k["id"] if k else None, naa, sikkerhet, str(x.get("grunn") or "")[:120],
+                           g["antall"], status, naa_iso(), "AI" if status == "godtatt" else None, onske, onske_under, AI_VERSJON,
+                           1 if g.get("fra_ai") else 0))
         if n["brukt"]:
             self.kategoriser_alle()
         return n
 
+    def lag_ai_kategorier(self) -> list[str]:
+        """Lager underkategoriene AI-en har ønsket seg, innenfor faste grenser. Ønsker som ikke når opp, blir liggende
+        og teller med neste gang. Hovedkategorier lager den aldri."""
+        if not (self.db.innstilling("ai_auto", True) and self.db.innstilling("ai_lag", True)):
+            return []
+        onsker: dict[tuple[int, str], list[dict]] = defaultdict(list)
+        for r in self.db.rader("SELECT * FROM ai_forslag WHERE onske IS NOT NULL AND avgjort_av = 'AI' ORDER BY antall DESC"):
+            lik = next((n for u, n in onsker if u == r["onske_under"] and _ligner(n, r["onske"])), r["onske"])
+            onsker[(r["onske_under"], lik)].append(r)
+        nye, brukt = [], False
+        for (under, navn), rader in sorted(onsker.items(), key=lambda x: -sum(r["antall"] for r in x[1])):
+            kats = self.kategorier()
+            h = next((k for k in kats if k["id"] == under and not k["forelder_id"]), None)
+            if not h:
+                continue
+            # Finnes den alt (også under et navn dere har endret eller slått sammen)? Da brukes den
+            alias = next((i for n, i in self._kat_map().items() if _ligner(n, navn)), None)
+            finnes = next((k for k in kats if k["id"] == alias), None)
+            if finnes:
+                kid = finnes["id"] if finnes["gruppe"] == "utgift" else None
+            else:
+                fra_ai = sum(1 for k in kats if k["laget_av"] == "AI")
+                barn = sum(1 for k in kats if k["forelder_id"] == under)
+                if (len(rader) < AI_MIN_MOTTAKERE or sum(r["antall"] for r in rader) < AI_MIN_KJOP or len(nye) >= AI_MAKS_NYE
+                        or fra_ai >= AI_MAKS_TOTALT or barn >= AI_MAKS_UNDER
+                        or any(_ligner(navn, r["motpart"]) for r in rader)):  # en butikk er ikke en kategori
+                    continue
+                kid = self.db.kjor("INSERT INTO kategorier(navn, ikon, gruppe, forelder_id, laget_av, rekkefolge) VALUES(?,?,'utgift',?,'AI',?)",
+                                   (navn, h["ikon"], under, (self.db.verdi("SELECT MAX(rekkefolge) FROM kategorier") or 0) + 1))
+                nye.append(navn)
+            with self.db.transaksjon():
+                for r in rader:
+                    self.db.con.execute("UPDATE ai_forslag SET kategori_id = COALESCE(?, kategori_id), onske = NULL, onske_under = NULL "
+                                        "WHERE nokkel = ? AND avgjort_av = 'AI'", (kid, r["nokkel"]))
+            brukt = True
+        if brukt:
+            self.kategoriser_alle()
+        return nye
+
     def ai_forslag(self) -> list[dict]:
-        return self.db.rader("""
+        return self._ai_rader("a.status = 'forslag'", "CASE a.sikkerhet WHEN 'høy' THEN 0 WHEN 'middels' THEN 1 ELSE 2 END, a.antall DESC")
+
+    def ai_logg(self) -> dict:
+        """Det AI-en har gjort på egen hånd, nyeste først – så dere kan se over og flytte."""
+        return {"mottakere": self._ai_rader("a.status = 'godtatt' AND a.avgjort_av = 'AI' AND a.kategori_id IS NOT a.forrige_id",
+                                            "a.laget DESC, a.antall DESC"),
+                "kategorier": [{**k, "antall": self.db.verdi("SELECT COUNT(*) FROM transaksjoner WHERE kategori_id = ?", (k["id"],))}
+                               for k in self.kategorier() if k["laget_av"] == "AI"]}
+
+    def _ai_rader(self, hvor: str, orden: str) -> list[dict]:
+        return self.db.rader(f"""
             SELECT a.*, k.navn AS kategori, k.ikon, f.navn AS forrige, f.ikon AS forrige_ikon
             FROM ai_forslag a JOIN kategorier k ON k.id = a.kategori_id LEFT JOIN kategorier f ON f.id = a.forrige_id
-            WHERE a.status = 'forslag'
-            ORDER BY CASE a.sikkerhet WHEN 'høy' THEN 0 WHEN 'middels' THEN 1 ELSE 2 END, a.antall DESC""")
+            WHERE {hvor} ORDER BY {orden}""")
 
     def ai_tall(self) -> dict:
         t = {r["status"]: r["n"] for r in self.db.rader("SELECT status, COUNT(*) AS n FROM ai_forslag GROUP BY status")}
         t["transaksjoner"] = self.db.verdi("SELECT COUNT(*) FROM transaksjoner WHERE kilde = 'ai'") or 0
         t["gjenstar"] = len(self.ai_grupper(alle=False))
+        t["egne"] = self.db.verdi("SELECT COUNT(*) FROM kategorier WHERE laget_av = 'AI'") or 0
         return t
 
     def svar_ai(self, nokler: list[str], godta: bool, kategori_id: int | None, av: str | None) -> int:
+        """Dere bestemmer for en mottaker: godta/flytt (kategori_id), eller tilbake til appens egen kategori."""
         if kategori_id is not None and not self.db.verdi(
                 "SELECT 1 FROM kategorier WHERE id = ? AND gruppe IN ('utgift', 'inntekt', 'sparing')", (kategori_id,)):
             raise Feil("Ukjent kategori")
+        av = av if av and av != "AI" else "Dere"
         with self.db.transaksjon():
             n = 0
             for nk in nokler[:500]:
                 c = self.db.con.execute(
-                    "UPDATE ai_forslag SET status = ?, avgjort_av = ?, kategori_id = COALESCE(?, kategori_id) WHERE nokkel = ?",
+                    "UPDATE ai_forslag SET status = ?, avgjort_av = ?, kategori_id = COALESCE(?, kategori_id), onske = NULL, "
+                    "onske_under = NULL WHERE nokkel = ?",
                     ("godtatt" if godta else "avvist", av, kategori_id if godta else None, str(nk)))
                 n += c.rowcount
         self.kategoriser_alle()
         return n
 
     def angre_ai(self) -> int:
-        """Fjerner alt AI-en har gjort. Transaksjonene får tilbake kategorien fra reglene."""
-        n = self.db.verdi("SELECT COUNT(*) FROM transaksjoner WHERE kilde = 'ai'") or 0
-        with self.db.transaksjon():
-            self.db.con.execute("DELETE FROM ai_forslag")
-            self.db.con.execute("UPDATE transaksjoner SET kategori_id = NULL, kilde = NULL WHERE kilde = 'ai'")
+        """Fjerner det AI-en har gjort på egen hånd, også kategoriene den har laget. Det dere har bestemt, beholdes."""
+        for k in [k for k in self.kategorier() if k["laget_av"] == "AI" and k["forelder_id"]]:
+            with self.db.transaksjon():
+                self._flytt_innhold(k["id"], k["forelder_id"])
+                self.db.con.execute("DELETE FROM kategorier WHERE id = ?", (k["id"],))
+        n = self.db.verdi("SELECT COUNT(*) FROM transaksjoner t JOIN ai_forslag a ON a.nokkel = lower(t.motpart) "
+                          "WHERE t.kilde = 'ai' AND a.avgjort_av = 'AI'") or 0
+        self.db.kjor(f"DELETE FROM ai_forslag AS a WHERE NOT {self.LAAST}")
         self.kategoriser_alle()
         return n
 
@@ -638,7 +883,7 @@ class Pengeboka:
         kontoer = self.db.rader("SELECT id, type, nummer FROM kontoer")
         kontotype = {k["id"]: k["type"] for k in kontoer}
         nummer_til = {k["nummer"]: k["id"] for k in kontoer if k["nummer"]}
-        kat = {k["navn"]: k["id"] for k in self.kategorier()}
+        kat = self._kat_map()
 
         def kategorier_for(fra_t, til_t):
             # Penger til sparing/lån teller som sparing/lån; uttak fra sparing gir «negativ sparing».
@@ -724,8 +969,11 @@ class Pengeboka:
             args += [min(fra, til or fra), max(fra, til or fra)]
         if q.get("kategori") == "ingen":
             hvor.append("t.kategori_id IS NULL")
-        elif q.get("kategori"):
+        elif str(q.get("kategori") or "").startswith("bare:"):  # rett på hovedkategorien, uten underkategori
             hvor.append("t.kategori_id = ?")
+            args.append(int(q["kategori"][5:]))
+        elif q.get("kategori"):
+            hvor.append("? IN (c.id, c.forelder_id)")
             args.append(int(q["kategori"]))
         if q.get("motpart"):
             hvor.append("t.motpart = ?")
@@ -746,11 +994,12 @@ class Pengeboka:
         sql_hvor = (" WHERE " + " AND ".join(hvor)) if hvor else ""
         grense = min(int(q.get("grense") or 300), 2000)
         fra = """FROM transaksjoner t JOIN kontoer k ON k.id = t.konto_id LEFT JOIN kategorier c ON c.id = t.kategori_id
+                 LEFT JOIN kategorier h ON h.id = c.forelder_id
                  LEFT JOIN kvittering_kobling kk ON kk.transaksjon_id = t.id"""
         rader = self.db.rader(f"""
             SELECT t.id, t.konto_id, t.dato, t.belop_ore, t.tekst, t.motpart, t.kategori_id, t.kilde, t.par_id,
                    t.notat, t.endret_av, k.navn AS konto, k.skjult AS konto_skjult, c.navn AS kategori, c.ikon, c.gruppe,
-                   kk.matplan_id AS kvittering
+                   h.navn AS hoved, kk.matplan_id AS kvittering
             {fra} {sql_hvor} ORDER BY t.dato DESC, t.id DESC LIMIT ?""", (*args, grense + 1))
         sum_ = self.db.verdi(f"SELECT COALESCE(SUM(t.belop_ore), 0) {fra} {sql_hvor}", args)
         for r in rader:
@@ -872,19 +1121,20 @@ class Pengeboka:
                     sum_[kid] += s
         return {kid: -s / med_data for kid, s in sum_.items()} if med_data else {}
 
-    def _andel_brukt_innen(self, kid: int, ym: str, dag: int, n: int = 3) -> float | None:
-        """Hvor stor del av en kategoris månedsforbruk som pleier å være brukt innen dag X."""
+    def _andel_brukt_innen(self, ider: list[int], ym: str, dag: int, n: int = 3) -> float | None:
+        """Hvor stor del av månedsforbruket i kategoriene som pleier å være brukt innen dag X."""
         andeler = []
+        inn = f"({','.join('?' * len(ider))})"
         for i in range(1, n + 1):
             m = _forrige_maned(ym, i)
-            hele = self.db.verdi("""SELECT SUM(t.belop_ore) FROM transaksjoner t JOIN kontoer k ON k.id = t.konto_id
-                                    WHERE k.skjult = 0 AND t.kategori_id = ? AND substr(t.dato, 1, 7) = ?""", (kid, m))
+            hele = self.db.verdi(f"""SELECT SUM(t.belop_ore) FROM transaksjoner t JOIN kontoer k ON k.id = t.konto_id
+                                    WHERE k.skjult = 0 AND t.kategori_id IN {inn} AND substr(t.dato, 1, 7) = ?""", (*ider, m))
             if not hele or hele >= 0:
                 continue
             dag_m = min(dag, _dager_i(m))
-            innen = self.db.verdi("""SELECT SUM(t.belop_ore) FROM transaksjoner t JOIN kontoer k ON k.id = t.konto_id
-                                     WHERE k.skjult = 0 AND t.kategori_id = ? AND t.dato >= ? AND t.dato <= ?""",
-                                  (kid, f"{m}-01", f"{m}-{dag_m:02d}")) or 0
+            innen = self.db.verdi(f"""SELECT SUM(t.belop_ore) FROM transaksjoner t JOIN kontoer k ON k.id = t.konto_id
+                                     WHERE k.skjult = 0 AND t.kategori_id IN {inn} AND t.dato >= ? AND t.dato <= ?""",
+                                  (*ider, f"{m}-01", f"{m}-{dag_m:02d}")) or 0
             andeler.append(max(0.0, min(1.0, innen / hele)))
         return sum(andeler) / len(andeler) if andeler else None
 
@@ -901,38 +1151,50 @@ class Pengeboka:
         pagar = ym == _ym(i_dag)
         dag, dager = (i_dag.day, _dager_i(ym)) if pagar else (_dager_i(ym), _dager_i(ym))
         inn = ut = sparing = 0
-        rader = []
         for k in kats:
-            s = tall.get(k["id"], 0)
+            belop = tall.get(k["id"], 0)
             if k["gruppe"] == "inntekt":
-                inn += s
+                inn += belop
             elif k["gruppe"] == "sparing":
-                sparing += -s
+                sparing += -belop
             elif k["gruppe"] == "utgift":
-                ut += -s
-            if k["gruppe"] != "utgift":
-                continue
-            brukt = -s
+                ut += -belop
+
+        def rad(k, ider):
+            """Én linje i oversikten: kategorien alene, eller hovedkategorien med alt under."""
+            brukt = -sum(tall.get(i, 0) for i in ider)
+            vanlig = sum(snitt.get(i, 0) for i in ider)
             prognose = None
             if pagar:
-                if snitt.get(k["id"], 0) > 0:
-                    andel = self._andel_brukt_innen(k["id"], ym, dag)
+                prognose = brukt
+                if vanlig > 0:
+                    andel = self._andel_brukt_innen(ider, ym, dag)
                     andel = dag / dager if andel is None else andel
-                    prognose = max(brukt, brukt + snitt[k["id"]] * (1 - andel))
-                else:
-                    prognose = brukt
-            if brukt == 0 and not k["budsjett_ore"] and not snitt.get(k["id"]) and k["skjult"]:
-                continue
+                    prognose = max(brukt, brukt + vanlig * (1 - andel))
             kv = None
-            if k["navn"] == "Dagligvarer" and forste_kv:
+            if k["navn"] == regler.DAGLIGVARER and forste_kv:
                 kv = self.db.rad("""SELECT COUNT(*) AS av, COUNT(kk.matplan_id) AS har
                     FROM transaksjoner t JOIN kontoer ko ON ko.id = t.konto_id
                     LEFT JOIN kvittering_kobling kk ON kk.transaksjon_id = t.id
                     WHERE ko.skjult = 0 AND t.kategori_id = ? AND t.belop_ore < 0 AND substr(t.dato, 1, 7) = ? AND t.dato >= ?""",
                                  (k["id"], ym, forste_kv))
-            rader.append({"kvitteringer": kv, "id": k["id"], "navn": k["navn"], "ikon": k["ikon"], "brukt": brukt, "budsjett": k["budsjett_ore"],
-                          "snitt": round(snitt.get(k["id"], 0)), "prognose": round(prognose) if prognose is not None else None,
-                          "skjult": k["skjult"]})
+            return {"kvitteringer": kv, "id": k["id"], "navn": k["navn"], "ikon": k["ikon"], "brukt": brukt, "budsjett": k["budsjett_ore"],
+                    "snitt": round(vanlig), "prognose": round(prognose) if prognose is not None else None, "skjult": k["skjult"]}
+
+        def synlig(r):
+            return r["brukt"] or r["budsjett"] or r["snitt"] or not r["skjult"]
+        rader = []
+        for k in kats:
+            if k["gruppe"] != "utgift" or k["forelder_id"]:
+                continue
+            barn = [x for x in kats if x["forelder_id"] == k["id"]]
+            r = rad(k, [k["id"], *(x["id"] for x in barn)])
+            r["under"] = sorted((u for u in (rad(x, [x["id"]]) for x in barn) if synlig(u)), key=lambda u: -u["brukt"])
+            direkte = -tall.get(k["id"], 0)
+            if barn and direkte:
+                r["under"].append({**rad(k, [k["id"]]), "id": f"bare:{k['id']}", "navn": "Uten underkategori", "budsjett": None})
+            if synlig(r) or r["under"]:
+                rader.append(r)
         ukat_inn, ukat_ut = self._ukategorisert(ym)
         inn += ukat_inn
         ut += ukat_ut
@@ -941,7 +1203,8 @@ class Pengeboka:
             LEFT JOIN kategorier c ON c.id = t.kategori_id
             WHERE k.skjult = 0 AND substr(t.dato, 1, 7) = ? AND t.belop_ore < 0 AND (c.gruppe IS NULL OR c.gruppe = 'utgift')
               AND t.motpart IN ({','.join('?' * len(faste)) or "''"})""", (ym, *faste)) or 0)
-        budsjett_sum = sum(r["budsjett"] or 0 for r in rader)
+        # Et budsjett på hovedkategorien gjelder alt under den; ellers summeres underkategoriene
+        budsjett_sum = sum(r["budsjett"] or sum(u["budsjett"] or 0 for u in r["under"]) for r in rader)
         rader.sort(key=lambda r: (-(r["brukt"] or 0)))
         return {
             "maned": ym, "pagar": pagar, "dag": dag, "dager": dager,
@@ -999,20 +1262,30 @@ class Pengeboka:
         inn = sum(s["inn"] for s in maneder)
         ut = sum(s["ut"] for s in maneder)
         sparing = sum(s["sparing"] for s in maneder)
-        kats = []
-        for k in self.kategorier():
-            if k["gruppe"] != "utgift":
-                continue
-            pm = per_kat.get(k["id"], {})
+        def rad(k, ider):
+            pm: dict[str, int] = defaultdict(int)
+            for i in ider:
+                for m, b in per_kat.get(i, {}).items():
+                    pm[m] += b
             brukt = sum(pm.values())
-            if not brukt and not k["budsjett_ore"]:
-                continue
             topp = max(pm.items(), key=lambda x: x[1]) if pm else None
-            kats.append({"id": k["id"], "navn": k["navn"], "ikon": k["ikon"], "brukt": brukt,
-                         "snitt": round(sum(pm.get(s["maned"], 0) for s in hele) / n),
-                         "budsjett": k["budsjett_ore"] * len(med_data) if k["budsjett_ore"] else None,
-                         "topp": {"maned": topp[0], "brukt": topp[1]} if topp and len(med_data) > 1 else None,
-                         "serie": [pm.get(s["maned"], 0) for s in maneder]})
+            return {"id": k["id"], "navn": k["navn"], "ikon": k["ikon"], "brukt": brukt,
+                    "snitt": round(sum(pm.get(s["maned"], 0) for s in hele) / n),
+                    "budsjett": k["budsjett_ore"] * len(med_data) if k["budsjett_ore"] else None,
+                    "topp": {"maned": topp[0], "brukt": topp[1]} if topp and len(med_data) > 1 else None,
+                    "serie": [pm.get(s["maned"], 0) for s in maneder]}
+        alle_kat = self.kategorier()
+        kats = []
+        for k in alle_kat:
+            if k["gruppe"] != "utgift" or k["forelder_id"]:
+                continue
+            barn = [x for x in alle_kat if x["forelder_id"] == k["id"]]
+            r = rad(k, [k["id"], *(x["id"] for x in barn)])
+            r["under"] = sorted((u for u in (rad(x, [x["id"]]) for x in barn) if u["brukt"] or u["budsjett"]), key=lambda u: -u["brukt"])
+            if barn and per_kat.get(k["id"]):
+                r["under"].append({**rad(k, [k["id"]]), "id": f"bare:{k['id']}", "navn": "Uten underkategori", "budsjett": None})
+            if r["brukt"] or r["budsjett"] or r["under"]:
+                kats.append(r)
         kats.sort(key=lambda r: -r["brukt"])
         return {
             "fra": fra, "til": til, "maneder": maneder, "antall": len(med_data), "hele": len(hele),
@@ -1028,18 +1301,18 @@ class Pengeboka:
         snitt = self.snitt(ym)
         kats = [k for k in self.kategorier() if k["gruppe"] != "overforing"]
         for k in kats:
-            k["snitt"] = round(snitt.get(k["id"], 0)) if k["gruppe"] == "utgift" else None
+            ider = [k["id"], *(x["id"] for x in kats if x["forelder_id"] == k["id"])]
+            k["snitt"] = round(sum(snitt.get(i, 0) for i in ider)) if k["gruppe"] == "utgift" else None
         return {"kategorier": kats, "maneder_grunnlag": sum(
             1 for i in range(1, 4) if self._maned_tall(_forrige_maned(ym, i)))}
 
     def foresla_budsjett(self) -> dict[int, int]:
-        """Snittet av de tre siste hele månedene, rundet opp til nærmeste 100 kr (500 kr over 5000)."""
-        snitt = self.snitt(_ym(self.i_dag()))
+        """Snittet per hovedkategori de tre siste hele månedene, rundet opp til nærmeste 100 kr (500 kr over 5000)."""
         ut = {}
-        for k in self.kategorier():
-            if k["gruppe"] != "utgift" or snitt.get(k["id"], 0) <= 0:
+        for k in self.budsjett()["kategorier"]:
+            if k["gruppe"] != "utgift" or k["forelder_id"] or k["snitt"] <= 0:
                 continue
-            kroner = snitt[k["id"]] / 100
+            kroner = k["snitt"] / 100
             steg = 500 if kroner > 5000 else 100
             ut[k["id"]] = int(-(-kroner // steg) * steg)
         return ut
@@ -1050,6 +1323,8 @@ class Pengeboka:
         i_dag = self.i_dag()
         fra = (i_dag - timedelta(days=400)).isoformat()
         merk = self.db.merknader()
+        mat = {r["navn"] for r in self.db.rader(
+            "SELECT navn FROM kategorier WHERE ? IN (id, forelder_id)", (self._kat_map().get("Mat og drikke", 0),))}
         rader = self.db.rader("""
             SELECT t.motpart, t.dato, t.belop_ore, t.kategori_id, c.navn AS kategori, c.ikon
             FROM transaksjoner t JOIN kontoer k ON k.id = t.konto_id LEFT JOIN kategorier c ON c.id = t.kategori_id
@@ -1102,7 +1377,7 @@ class Pengeboka:
             if not fast_belop and avvik > 0.6 and valg != "ja":
                 continue
             # Ukentlige dagligvarekjøp o.l. hører ikke hjemme her
-            if hyppighet == "uke" and liste[-1]["kategori"] in ("Dagligvarer", "Mat ute og kos", "Kafé og kiosk") and valg != "ja":
+            if hyppighet == "uke" and liste[-1]["kategori"] in mat and valg != "ja":
                 continue
             siste = d[-1]
             neste = siste + timedelta(days=round(lengde))
@@ -1168,7 +1443,7 @@ class Pengeboka:
         n_ai = self.db.verdi("SELECT COUNT(*) FROM ai_forslag WHERE status = 'forslag'") or 0
         if n_ai:
             ut.append({"nokkel": None, "type": "ai", "antall": n_ai,
-                       "tekst": f"AI-en har {n_ai} {'forslag' if n_ai == 1 else 'forslag'} til kategorier"})
+                       "tekst": f"AI-en er usikker på {n_ai} {'mottaker' if n_ai == 1 else 'mottakere'}"})
         for f in self.faste(intern=True):
             if f["endring"]:
                 k = f"pris:{f['motpart']}:{f['siste']}"
@@ -1189,7 +1464,7 @@ class Pengeboka:
                      if a["vanlig"] else f"Stort beløp: {kr(-a['belop_ore'])} hos {a['motpart']}")
             ut.append({"nokkel": k, "type": "avvik", "id": a["id"], "tekst": tekst, "dato": a["dato"]})
         m = self.maned(ym)
-        for kat in m["kategorier"]:
+        for kat in (x for h in m["kategorier"] for x in (h, *h["under"])):
             b = kat["budsjett"]
             if not b:
                 continue
@@ -1230,10 +1505,11 @@ class Pengeboka:
     def eksport_csv(self) -> str:
         buf = io.StringIO()
         w = csv.writer(buf, delimiter=";")
-        w.writerow(["Dato", "Konto", "Mottaker", "Tekst", "Beløp", "Kategori", "Notat"])
-        for r in self.db.rader("""SELECT t.dato, k.navn AS konto, t.motpart, t.tekst, t.belop_ore, c.navn AS kategori, t.notat
+        w.writerow(["Dato", "Konto", "Mottaker", "Tekst", "Beløp", "Kategori", "Underkategori", "Notat"])
+        for r in self.db.rader("""SELECT t.dato, k.navn AS konto, t.motpart, t.tekst, t.belop_ore, c.navn AS kategori, h.navn AS hoved, t.notat
                                   FROM transaksjoner t JOIN kontoer k ON k.id = t.konto_id
-                                  LEFT JOIN kategorier c ON c.id = t.kategori_id ORDER BY t.dato, t.id"""):
+                                  LEFT JOIN kategorier c ON c.id = t.kategori_id
+                                  LEFT JOIN kategorier h ON h.id = c.forelder_id ORDER BY t.dato, t.id"""):
             w.writerow([r["dato"], r["konto"], r["motpart"], r["tekst"], f"{r['belop_ore'] / 100:.2f}".replace(".", ","),
-                        r["kategori"] or "", r["notat"] or ""])
+                        r["hoved"] or r["kategori"] or "", r["kategori"] if r["hoved"] else "", r["notat"] or ""])
         return buf.getvalue()

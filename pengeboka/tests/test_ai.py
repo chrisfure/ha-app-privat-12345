@@ -46,10 +46,10 @@ def test_grupper_og_svar(pb):
     g = pb.ai_grupper()
     nr = {x["motpart"].split()[0]: i + 1 for i, x in enumerate(g)}
     nk = {x["motpart"].split()[0]: x["nokkel"] for x in g}
-    mat, kafe, fritid = _id(pb, "Mat ute og kos"), _id(pb, "Kafé og kiosk"), _id(pb, "Fritid og ferie")
+    mat, kafe, fritid = _id(pb, "Gaver"), _id(pb, "Kafé og kiosk"), _id(pb, "Sport og utstyr")
     assert next(x for x in g if x["nokkel"] == nk["Bakeriet"])["antall"] == 2
     r = pb.lagre_ai_svar(g, [
-        {"nr": nr["Bakeriet"], "kategori": mat, "sikkerhet": "høy"},        # ville endret innebygd kategori → forslag
+        {"nr": nr["Bakeriet"], "kategori": mat, "sikkerhet": "middels"},    # bytte av kjent hovedkategori krever høy → forslag
         {"nr": nr["Sportsbutikken"], "kategori": fritid, "sikkerhet": "høy"},  # uten kategori, sikker → brukes
         {"nr": nr["Kiwi"], "kategori": _id(pb, "Dagligvarer"), "sikkerhet": "høy"},  # enig → godtatt uten å spørre
         {"nr": nr["Overføring"], "kategori": None, "sikkerhet": "lav"}])
@@ -72,9 +72,9 @@ def test_grupper_og_svar(pb):
     rad = pb.db.rad("SELECT kategori_id, kilde FROM transaksjoner WHERE id = ?", (tid,))
     assert (rad["kategori_id"], rad["kilde"]) == (fritid, "manuell")
     # Angre alt: tilbake til innebygde kategorier
-    assert pb.angre_ai() == 4   # Sportsbutikken, to Bakeriet og Kiwi
-    assert pb.db.verdi("SELECT kategori_id FROM transaksjoner WHERE bank_ref = '1'") == kafe
-    assert pb.db.verdi("SELECT COUNT(*) FROM ai_forslag") == 0
+    assert pb.angre_ai() == 2   # Sportsbutikken og Kiwi. Bakeriet har Kari bestemt, og det beholdes
+    assert pb.db.verdi("SELECT kategori_id FROM transaksjoner WHERE bank_ref = '1'") == mat
+    assert [r["nokkel"] for r in pb.db.rader("SELECT nokkel FROM ai_forslag")] == [nk["Bakeriet"]]
 
 
 def test_feil_retning_og_ukjent_kategori_avvises(pb):
@@ -118,7 +118,7 @@ def test_hele_jobben_via_home_assistant(pb, monkeypatch):
     _fyll(pb)
     assert ai.oppgaver() == [{"entity_id": "ai_task.lokal", "navn": "Lokal"}]
     g = pb.ai_grupper()
-    mat = _id(pb, "Mat ute") or _id(pb, "Dagligvarer")
+    mat = _id(pb, "Diverse")
     _FalskHA.svar = "```json\n" + json.dumps([{"nr": i + 1, "kategori": mat, "sikkerhet": "høy", "grunn": "test"}
                                              for i in range(len(g))]) + "\n```"
     with pytest.raises(ai.AIfeil):

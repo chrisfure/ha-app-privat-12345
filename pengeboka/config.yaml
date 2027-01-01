@@ -1,5 +1,5 @@
 name: Pengeboka
-version: "0.9.1"
+version: "0.10.0"
 slug: pengeboka
 description: Husholdningsøkonomi – importer kontoutskrifter, se budsjett, faste trekk og hva som er igjen. Valgfri AI-hjelp til kategorier via Home Assistant.
 url: https://github.com/chrisfure/ha-app-privat-12345

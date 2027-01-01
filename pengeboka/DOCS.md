@@ -57,7 +57,21 @@ Har appen paret noe som ikke er en overføring, åpne transaksjonen og trykk **I
 
 Appen kjenner igjen vanlige norske butikker, kjeder og regninger (Kiwi, Rema, Coop, Tibber, Gjensidige, Netflix, Ruter og mange flere) og rydder bankteksten til et kort navn: «Visa 4925 NOK 249,00 KIWI 505 SENTRUM» blir «Kiwi».
 
-Utgiftskategoriene er Dagligvarer, Bolig, Lån, Renter og gebyrer, Strøm, Bil, Kollektivtransport, Barn, Forsikring, Abonnementer, Helse, Personlig pleie, Klær og sko, Hjem og interiør, Hus og hage (byggevare, jernvare, flis, elektro), Mat ute og kos, Kafé og kiosk, Fritid og ferie, Gaver, Kjæledyr og Annet. Kategorier dere ikke bruker, kan skjules under Innstillinger, og dere kan lage egne.
+Utgiftene har to nivåer: **hovedkategori** og **underkategori**, for eksempel Mat og drikke → Dagligvarer. Det blir aldri mer enn to. Trykk på en hovedkategori i Oversikt for å åpne den, og på en underkategori for å se transaksjonene.
+
+| Hovedkategori | Underkategorier |
+|---|---|
+| Mat og drikke | Dagligvarer, Restaurant og takeaway, Kafé og kiosk, Vinmonopolet |
+| Hus og hjem | Strøm, Kommunale avgifter og felleskostnader, Oppussing og hage, Møbler og interiør, Elektronikk, Alarm |
+| Lån og forsikring | Boliglån, Billån, Studielån, Forsikring, Renter og gebyrer |
+| Transport | Lading og drivstoff, Bom og parkering, Verksted og bilutstyr, Kollektivt |
+| Barn | Barnehage og SFO, Aktiviteter, Klær og utstyr, Leker |
+| Abonnementer | Strømming, Mobil og internett, Apper og skylagring, Aviser |
+| Helse og velvære | Lege og tannlege, Apotek, Personlig pleie, Trening |
+| Fritid og ferie | Reise og hotell, Sport og utstyr, Opplevelser, Bøker og spill |
+| Annet | Klær og sko, Gaver, Kjæledyr, Diverse |
+
+Under **Budsjett** kan dere trykke på en kategori for å gi den nytt navn, legge den under en annen hovedkategori, skjule den, eller flytte alt til en annen og fjerne den. «Dagligvarer» må beholde navnet, fordi Matplan bruker den. Et budsjett på en hovedkategori gjelder alt under den; står feltet tomt, summeres underkategoriene.
 
 Når dere velger kategori på en transaksjon med **Gjelder alle fra …** slått på, lages en egen regel. Egne regler går foran de innebygde, gjelder også nye importer, og vises under Innstillinger der de kan slettes. En kategori dere har satt for hånd på én transaksjon, overstyres aldri.
 
@@ -70,12 +84,14 @@ Har dere en AI-oppgave i Home Assistant (for eksempel Ollama med en lokal modell
 
 Slik virker det:
 
-* AI-en ser på hver **mottaker** én gang (Kiwi, Netflix, Vipps til en person …), ikke hver transaksjon. Den får mottakeren, et eksempel på bankteksten, antall og typisk beløp – aldri saldo eller kontonumre.
-* Kategorier dere har valgt selv, og egne regler, røres aldri. Overføringer sendes ikke.
-* **Sikre svar** for mottakere uten kategori brukes med en gang (kan slås av). Vil AI-en **endre** en kategori, eller er den usikker, blir det et forslag: **Trenger dere → 🤖 Se**, eller **Se forslag** i innstillingene. Godta, velg en annen kategori, eller si nei.
-* Et godtatt forslag gjelder alle kjøp hos mottakeren, også nye – uten å spørre AI-en igjen. Rekkefølgen er: valgt for hånd → egne regler → AI → innebygde regler.
+* AI-en ser på hver **mottaker** én gang (Netflix, Vipps til en person …), ikke hver transaksjon. Den får mottakeren, et eksempel på bankteksten, antall og typisk beløp, kategoriene, og valg dere har gjort som eksempler – aldri saldo eller kontonumre.
+* **Jobb selvstendig** (på fra start): AI-en sorterer uten å spørre når den er sikker nok. For å bytte ut en hovedkategori appen selv har funnet, må den være helt sikker. Er den usikker, spør den under **Trenger dere**. Slått av blir alt forslag.
+* **Kan lage underkategorier**: AI-en kan lage en ny underkategori når minst to mottakere med til sammen minst fire kjøp trenger den. Den lager høyst 5 per gjennomgang, 15 til sammen og 10 under samme hovedkategori. Hovedkategorier lager den aldri.
+* **Se hva AI-en har gjort** viser alt den har flyttet og laget. Velg en annen kategori for å flytte, eller trykk Angre.
+* **Det dere bestemmer, er låst.** AI-en rører ikke mottakere dere har flyttet, transaksjoner satt for hånd eller egne regler. Matbutikker appen kjenner, blir alltid Dagligvarer.
+* Slår dere sammen en kategori AI-en laget med en annen, lages den ikke på nytt.
 * **Se på nye mottakere hver natt** spør bare om mottakere AI-en ikke har sett før.
-* **Mer → Angre alt fra AI** fjerner alt AI-en har gjort.
+* **Mer → Angre alt fra AI** fjerner alt AI-en har gjort på egen hånd, også kategoriene. Det dere har bestemt, beholdes.
 
 Velger dere en AI-oppgave som bruker en skytjeneste, sendes opplysningene over dit. Bruk en lokal modell hvis ingenting skal ut av huset.
 

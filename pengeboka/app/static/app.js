@@ -111,6 +111,27 @@
 
   async function lastKategorier() { S.kategorier = (await api("kategorier")).kategorier; }
 
+  // Kategorier i nedtrekkslister og valg: hovedkategorien først, så underkategoriene innrykket
+  const katValgListe = (kats) => kats.map((k) => [String(k.id), `${k.forelder_id ? "\u00a0\u00a0\u00a0\u00a0" : ""}${k.ikon} ${k.navn}`]);
+  const katSelect = (kats, valgt, navn) => el("select", { "aria-label": navn }, katValgListe(kats).map(([v, t]) => el("option", { value: v, selected: v === String(valgt) }, t)));
+  // Hovedkategoriene som er åpnet i oversikten
+  const apneKat = new Set();
+  // Én hovedkategori i oversikten. Trykk åpner underkategoriene; trykk på en av dem viser transaksjonene.
+  function katLinje(k, radInnhold, visTx) {
+    if (!k.under?.length) return el("li", {}, el("button", { class: "katrad", onclick: () => visTx(k) }, radInnhold(k)));
+    const ul = el("ul", { class: "underliste", hidden: !apneKat.has(k.id) },
+      k.under.map((u) => el("li", {}, el("button", { class: "katrad under", onclick: () => visTx(u) }, radInnhold(u)))),
+      el("li", {}, el("button", { class: "lenke alle-tx", onclick: () => visTx(k) }, `Vis alt i ${k.navn}`)));
+    const knapp = el("button", { class: `katrad har-under${apneKat.has(k.id) ? " apen" : ""}`, "aria-expanded": String(apneKat.has(k.id)), onclick: () => {
+      const apen = !apneKat.has(k.id);
+      if (apen) apneKat.add(k.id); else apneKat.delete(k.id);
+      ul.hidden = !apen;
+      knapp.classList.toggle("apen", apen);
+      knapp.setAttribute("aria-expanded", String(apen));
+    } }, radInnhold(k));
+    return el("li", {}, knapp, ul);
+  }
+
   function settPrikk(n) {
     const knapp = document.querySelector('#faner button[data-fane="oversikt"]');
     knapp.querySelector(".prikk")?.remove();
@@ -327,7 +348,7 @@
     if (!rader.length) { kort.append(el("p", { class: "tom" }, "Ingen utgifter i perioden.")); return kort; }
     const maks = Math.max(...rader.map((k) => Math.max(k.brukt, k.budsjett || 0)), 1);
     const ul = el("ul", { class: "katliste" });
-    for (const k of rader) {
+    const innhold = (k) => {
       const mal = k.budsjett || null;
       const skala = mal ? Math.max(mal, k.brukt) : maks;
       const stolpe = el("div", { class: `stolpe ${!mal ? "snitt" : k.brukt > mal ? "over" : ""}` }, el("i", { style: `width:${Math.min(100, 100 * k.brukt / skala)}%` }));
@@ -340,16 +361,15 @@
       if (k.topp) under.push(`mest i ${MND[+k.topp.maned.slice(5) - 1]}`);
       const linje = [];
       under.forEach((u, i) => { if (i) linje.push(" · "); linje.push(u); });
-      ul.append(el("li", {}, el("button", { class: "katrad", onclick: () => {
-        S.filter = { ...S.filter, kategori: String(k.id), maned: periode, konto: "", sok: "" };
-        byttFane("transaksjoner");
-      } },
+      return [
         el("span", { class: "k-ikon" }, k.ikon),
         el("span", { class: "k-navn" }, k.navn),
         el("span", { class: "k-tall tall" }, kr(k.brukt)),
         stolpe,
-        linje.length || k.serie ? el("span", { class: "k-under" }, el("span", {}, linje), k.serie && k.serie.length > 1 ? gnist(k.serie) : null) : null)));
-    }
+        linje.length || k.serie ? el("span", { class: "k-under" }, el("span", {}, linje), k.serie && k.serie.length > 1 ? gnist(k.serie) : null) : null];
+    };
+    const visTx = (k) => { S.filter = { ...S.filter, kategori: String(k.id), maned: periode, konto: "", sok: "" }; byttFane("transaksjoner"); };
+    ul.append(...rader.map((k) => katLinje(k, innhold, visTx)));
     kort.append(ul);
     return kort;
   }
@@ -411,7 +431,7 @@
     if (m.ukategorisert.ut) rader.push({ id: "ingen", ikon: "?", navn: "Uten kategori", brukt: m.ukategorisert.ut, ukat: true });
     if (!rader.length) kort.append(el("p", { class: "tom" }, "Ingen utgifter denne måneden ennå."));
     const maks = Math.max(...rader.map((k) => Math.max(k.brukt, k.budsjett || 0, k.prognose || 0)), 1);
-    for (const k of rader) {
+    const innhold = (k) => {
       const mal = k.budsjett || null;
       const skala = mal ? Math.max(mal, k.brukt, k.prognose || 0) : maks;
       const tilstand = !mal ? "snitt" : k.brukt > mal ? "over" : (k.prognose && k.prognose > mal * 1.05 ? "kurs" : "");
@@ -425,16 +445,16 @@
       } else if (k.snitt) under.push(`Snitt ${kr(k.snitt)} i måneden`);
       if (k.kvitteringer?.av) under.push(`${under.length ? " · " : ""}🧾 ${k.kvitteringer.har} av ${k.kvitteringer.av} med kvittering`);
       if (m.pagar && k.prognose && k.prognose > k.brukt * 1.02) under.push(`${under.length ? " · " : ""}ligger an til ${kr(k.prognose)}`);
-      ul.append(el("li", {}, el("button", { class: "katrad", onclick: () => {
-        S.filter = { ...S.filter, kategori: String(k.id), maned: m.maned, konto: "", sok: "" };
-        byttFane("transaksjoner");
-      } },
+      return [
         el("span", { class: "k-ikon" }, k.ikon),
         el("span", { class: "k-navn" }, k.navn),
         el("span", { class: "k-tall tall" }, kr(k.brukt)),
         stolpe,
-        under.length ? el("span", { class: "k-under" }, under) : null)));
-    }
+        under.length ? el("span", { class: "k-under" }, el("span", {}, under)) : null];
+    };
+    const visTx = (k) => { S.filter = { ...S.filter, kategori: String(k.id), maned: m.maned, konto: "", sok: "" }; byttFane("transaksjoner"); };
+    const vises = (k) => k.brukt || k.budsjett || (m.pagar && k.prognose);
+    ul.append(...rader.map((k) => katLinje({ ...k, under: (k.under || []).filter(vises) }, innhold, visTx)));
     kort.append(ul);
     return kort;
   }
@@ -459,7 +479,11 @@
       mndValg.splice(1, 0, [f.maned, periodeNavn(a, b || a)]);
     }
     const kontoValg = [["", "Konto"], ["skjulte", "Alle, også skjulte"], ...S.oversikt.kontoer.map((k) => [String(k.id), k.navn + (k.skjult ? " (skjult)" : "")])];
-    const katValg = [["", "Kategori"], ["ingen", "Uten kategori"], ...S.kategorier.map((k) => [String(k.id), `${k.ikon} ${k.navn}`])];
+    const katValg = [["", "Kategori"], ["ingen", "Uten kategori"], ...katValgListe(S.kategorier)];
+    if (String(f.kategori).startsWith("bare:")) {
+      const h = S.kategorier.find((k) => String(k.id) === f.kategori.slice(5));
+      katValg.splice(2, 0, [f.kategori, `${h?.navn || ""} – uten underkategori`]);
+    } else if (f.kategori && !katValg.some(([v]) => v === String(f.kategori))) f.kategori = "";
     const sM = velg("Måned", mndValg, f.maned);
     const sK = velg("Konto", kontoValg, f.skjulte && !f.konto ? "skjulte" : f.konto);
     const sC = velg("Kategori", katValg, f.kategori);
@@ -508,6 +532,7 @@
   }
 
   function txRad(t) {
+    const kategori = t.hoved ? `${t.hoved} › ${t.kategori}` : t.kategori || "Uten kategori";
     const under = [t.konto, t.kategori || "Uten kategori"];
     if (t.notat) under.push(t.notat);
     return el("button", { class: "txrad", onclick: () => apneTransaksjon(t.id) },
@@ -518,7 +543,7 @@
         el("div", { class: "tx-under bare-mobil" }, under.join(" · ")),
         el("div", { class: "tx-under bare-pc", title: t.tekst }, t.notat ? `📝 ${t.notat}` : t.tekst)),
       el("span", { class: "tx-kol bare-pc" }, t.konto),
-      el("span", { class: `tx-kol tx-kat bare-pc${t.kategori ? "" : " mangler"}` }, t.kategori || "Uten kategori"),
+      el("span", { class: `tx-kol tx-kat bare-pc${t.kategori ? "" : " mangler"}`, title: kategori }, t.kategori || "Uten kategori"),
       el("span", { class: `tx-belop tall${t.belop_ore > 0 ? " inn" : ""}` }, kr(t.belop_ore, true)));
   }
 
@@ -547,10 +572,17 @@
       } catch (e) { feil(e); }
     };
     const grupper = [["utgift", "Utgifter"], ["inntekt", "Inntekter"], ["sparing", "Sparing og overføring"]];
+    const katKnapp = (k, tekst) => el("button", { class: k.id === t.kategori_id ? "valgt" : "", onclick: () => velg(k.id) }, el("span", {}, k.ikon), tekst || k.navn);
     const valg = grupper.map(([g, navn]) => {
       const kats = S.kategorier.filter((k) => !k.skjult && (k.gruppe === g || (g === "sparing" && k.gruppe === "overforing")));
-      return [el("div", { class: "ark-etikett" }, navn), el("div", { class: "katvalg" }, kats.map((k) =>
-        el("button", { class: k.id === t.kategori_id ? "valgt" : "", onclick: () => velg(k.id) }, el("span", {}, k.ikon), k.navn)))];
+      const barn = (h) => kats.filter((k) => k.forelder_id === h.id);
+      const hoved = kats.filter((k) => !k.forelder_id || !kats.some((h) => h.id === k.forelder_id));
+      const enkle = hoved.filter((h) => !barn(h).length);
+      return [el("div", { class: "ark-etikett" }, navn),
+        hoved.filter((h) => barn(h).length).map((h) => el("details", { class: "kathoved", open: h.id === t.kategori_id || barn(h).some((u) => u.id === t.kategori_id) },
+          el("summary", {}, el("span", {}, h.ikon), h.navn),
+          el("div", { class: "katvalg" }, barn(h).map((u) => katKnapp(u)), katKnapp(h, `Bare ${h.navn}`)))),
+        enkle.length ? el("div", { class: "katvalg" }, enkle.map((k) => katKnapp(k))) : null];
     });
     const info = [];
     if (t.kvittering) info.push(kvitteringBoks(t.kvittering));
@@ -613,16 +645,18 @@
     const sumEl = el("b", { class: "tall" });
     const regnSum = () => {
       let s = 0;
-      for (const k of utgifter) { const x = parseFloat(String(felt[k.id].value).replace(/\s/g, "").replace(",", ".")); if (x > 0) s += x * 100; }
+      const tall = (k) => { const x = parseFloat(String(felt[k.id].value).replace(/\s/g, "").replace(",", ".")); return x > 0 ? x * 100 : 0; };
+      // Står det et beløp på hovedkategorien, gjelder det alt under den
+      for (const h of utgifter.filter((k) => !k.forelder_id)) s += tall(h) || utgifter.filter((u) => u.forelder_id === h.id).reduce((a, u) => a + tall(u), 0);
       sumEl.textContent = `${kr(s)} i måneden`;
     };
     const rader = utgifter.map((k) => {
       const inp = el("input", { type: "text", inputmode: "numeric", placeholder: "– kr", value: k.budsjett_ore != null ? String(Math.round(k.budsjett_ore / 100)) : "", "aria-label": `Budsjett for ${k.navn}` });
       inp.addEventListener("input", regnSum);
       felt[k.id] = inp;
-      return el("div", { class: "budrad" },
+      return el("div", { class: `budrad${k.forelder_id ? " under" : ""}` },
         el("span", { class: "k-ikon" }, k.ikon),
-        el("button", { class: "b-navn", onclick: () => redigerKategori(k) }, k.navn, k.skjult ? " (skjult)" : "",
+        el("button", { class: "b-navn", onclick: () => redigerKategori(k) }, k.navn, k.skjult ? " (skjult)" : "", k.laget_av === "AI" ? " 🤖" : "",
           el("small", {}, k.snitt ? `Snitt ${kr(k.snitt)}` : "Ingen utgifter siste 3 mnd")),
         inp);
     });
@@ -644,7 +678,7 @@
       el("div", { class: "kort" },
         el("div", { class: "kort-hode" }, el("h2", {}, "Månedsbudsjett")),
         el("p", { class: "forklaring" }, d.maneder_grunnlag
-          ? `«Foreslå» fyller ut snittet av de siste ${d.maneder_grunnlag} hele månedene, rundet opp. La felt stå tomme for kategorier dere ikke vil budsjettere.`
+          ? `«Foreslå» fyller ut snittet av de siste ${d.maneder_grunnlag} hele månedene, rundet opp. Et beløp på en hovedkategori gjelder alt under den. Trykk på et navn for å endre, flytte eller slå sammen kategorien.`
           : "Når dere har importert minst én hel måned, kan appen foreslå et budsjett ut fra det dere faktisk bruker."),
         el("div", { class: "budliste", style: "margin-top:10px" }, rader),
         el("div", { class: "budsum" }, el("span", {}, "Sum utgifter"), sumEl)),
@@ -652,26 +686,42 @@
       el("div", { class: "lagrelinje" }, forslag, lagreKnapp));
   }
 
-  function redigerKategori(k) {
+  function redigerKategori(k, etter = () => visBudsjett().catch(feil)) {
     const navn = el("input", { value: k?.navn || "", placeholder: "Navn", maxlength: 40 });
     const ikn = el("input", { value: k?.ikon || "📦", maxlength: 4, style: "text-align:center;font-size:22px" });
     let skjult = !!k?.skjult;
     const br = el("span", { class: `bryter${skjult ? " paa" : ""}` });
+    const gruppe = k?.gruppe || "utgift";
+    const harBarn = k && S.kategorier.some((x) => x.forelder_id === k.id);
+    const under = gruppe === "utgift" && !harBarn ? el("select", {}, el("option", { value: "" }, "Ingen – er en hovedkategori"),
+      S.kategorier.filter((h) => h.gruppe === "utgift" && !h.forelder_id && h.id !== k?.id).map((h) => el("option", { value: h.id, selected: h.id === k?.forelder_id }, `${h.ikon} ${h.navn}`))) : null;
+    const andre = S.kategorier.filter((x) => x.id !== k?.id && x.gruppe === gruppe);
+    const til = k && !harBarn && andre.length && k.navn !== "Dagligvarer" ? katSelect(andre, k.forelder_id, "Flytt alt til") : null;
+    const ferdig = async () => { lukkArk(); await lastKategorier(); etter(); };
     visArk(
       el("h3", {}, k ? "Endre kategori" : "Ny kategori"),
       el("div", { class: "skjema" },
         el("div", { class: "felt-rad", style: "grid-template-columns: 80px 1fr" },
           el("label", { class: "felt" }, el("span", {}, "Ikon"), ikn),
           el("label", { class: "felt" }, el("span", {}, "Navn"), navn)),
+        under ? el("label", { class: "felt" }, el("span", {}, "Ligger under"), under) : null,
         k ? el("button", { class: "bryter-rad", onclick: () => { skjult = !skjult; br.classList.toggle("paa", skjult); } },
           el("span", { class: "rad-tekst" }, "Skjul kategorien", el("small", {}, "Vises ikke som valg. Transaksjoner som har den, beholder den.")), br) : null),
+      til ? el("details", { style: "margin-top:12px" }, el("summary", { class: "forklaring", style: "cursor:pointer;font-weight:800" }, "Fjern kategorien"),
+        el("p", { class: "forklaring", style: "margin:8px 0" }, "Alt som ligger her, også regler og budsjett, flyttes til:"),
+        el("div", { class: "ai-valg" }, til, el("button", { class: "knapp liten noytral", onclick: async () => {
+          const mal = S.kategorier.find((x) => String(x.id) === til.value);
+          if (!confirm(`Flytte alt fra ${k.navn} til ${mal.navn} og fjerne ${k.navn}? Dette kan ikke angres.`)) return;
+          try { await api(`kategorier/${k.id}/flytt-til`, { metode: "POST", data: { til: mal.id } }); toast(`Flyttet til ${mal.navn}`); await ferdig(); } catch (e) { feil(e); }
+        } }, "Flytt og fjern"))) : null,
       el("div", { class: "ark-knapper" },
         el("button", { class: "knapp noytral", onclick: lukkArk }, "Avbryt"),
         el("button", { class: "knapp", onclick: async () => {
           try {
-            const data = { navn: navn.value, ikon: ikn.value, skjult, gruppe: k?.gruppe || "utgift" };
+            const data = { navn: navn.value, ikon: ikn.value, skjult, gruppe };
+            if (under) data.forelder_id = under.value || null;
             await api(k ? `kategorier/${k.id}` : "kategorier", { metode: k ? "PATCH" : "POST", data });
-            lukkArk(); await lastKategorier(); visBudsjett().catch(feil);
+            await ferdig();
           } catch (e) { feil(e); }
         } }, "Lagre")));
   }
@@ -1152,22 +1202,23 @@
       return el("button", { class: "bryter-rad", onclick: () => lagre({ [nokkel]: !paa }) }, el("span", { class: "rad-tekst" }, navn, el("small", {}, under)), br);
     };
     kort.append(...[
-      el("p", { class: "forklaring" }, "Pengeboka spør en AI-oppgave i Home Assistant om kategori for hver mottaker. Velg den lokale modellen deres, så forlater ingenting huset. Kategorier dere har satt selv og egne regler røres aldri."),
+      el("p", { class: "forklaring" }, "Pengeboka spør en AI-oppgave i Home Assistant om kategori for hver mottaker. Velg den lokale modellen deres, så forlater ingenting huset. Det dere har bestemt selv, rører den aldri."),
       a.feil ? el("div", { class: "feilmelding", style: "margin-top:8px" }, a.feil) : null,
       el("div", { class: "skjema", style: "margin-top:10px" }, el("label", { class: "felt" }, el("span", {}, "AI-oppgave i Home Assistant"), sel))].filter(Boolean));
     if (!a.oppgave) return kort;
-    kort.append(
-      bryter("Bruk sikre svar med en gang", "Bare for mottakere uten kategori. Alt som endrer en kategori, blir et forslag dere godtar.", a.auto, "auto"),
+    kort.append(...[
+      bryter("Jobb selvstendig", "AI-en sorterer uten å spørre når den er sikker nok. Dere ser alt i loggen og kan flytte det som er feil.", a.auto, "auto"),
+      a.auto ? bryter("Kan lage underkategorier", "Når flere mottakere trenger det. Høyst 5 per gjennomgang og 15 til sammen, aldri hovedkategorier.", a.lag, "lag") : null,
       bryter("Se på nye mottakere hver natt", "Etter bankhentingen. Kjente mottakere får kategori uten å spørre AI-en igjen.", a.nye, "nye"),
       el("div", { class: "nokkeltall", style: "margin-top:10px" },
-        el("div", {}, el("span", {}, "Forslag"), el("b", {}, t.forslag ?? 0)),
+        el("div", {}, el("span", {}, "Usikre"), el("b", {}, t.forslag ?? 0)),
         el("div", {}, el("span", {}, "Sortert av AI"), el("b", {}, t.transaksjoner ?? 0)),
-        el("div", {}, el("span", {}, "Ikke sett ennå"), el("b", {}, t.gjenstar ?? 0))));
+        el("div", {}, el("span", {}, "Ikke sett ennå"), el("b", {}, t.gjenstar ?? 0)))].filter(Boolean));
     if (j.kjorer) {
       const pst = j.totalt ? Math.round(100 * j.gjort / j.totalt) : 0;
       kort.append(
         el("div", { class: "stolpe", style: "margin-top:12px" }, el("i", { style: `width:${pst}%` })),
-        el("p", { class: "forklaring", style: "margin-top:6px" }, `AI-en jobber: ${j.gjort} av ${j.totalt} mottakere · ${j.brukt} sortert · ${j.nye} forslag. Lokale modeller kan bruke lang tid – dere kan lukke appen.`),
+        el("p", { class: "forklaring", style: "margin-top:6px" }, `AI-en jobber: ${j.gjort} av ${j.totalt} mottakere · ${j.brukt} sortert · ${j.nye} usikre. Lokale modeller kan bruke lang tid – dere kan lukke appen.`),
         el("div", { class: "ark-knapper", style: "margin-top:10px" },
           el("button", { class: "knapp noytral", onclick: async () => { await api("ai/stopp", { metode: "POST" }).catch(feil); visInnstillinger().catch(feil); } }, "Stopp")));
       clearTimeout(aiKort._t);
@@ -1176,7 +1227,7 @@
     }
     const sist = a.sist && a.sist.ferdig ? a.sist : null;
     if (sist) kort.append(el("p", { class: "forklaring", style: "margin-top:8px" },
-      `Sist ${tid(sist.ferdig)}: ${sist.gjort} av ${sist.totalt} mottakere, ${sist.brukt} sortert, ${sist.nye} forslag${sist.avbrutt ? " (stoppet)" : ""}.`));
+      `Sist ${tid(sist.ferdig)}: ${sist.gjort} av ${sist.totalt} mottakere, ${sist.brukt} sortert, ${sist.nye} usikre${sist.avbrutt ? " (stoppet)" : ""}${sist.hoppet ? `. ${sist.hoppet} fikk ikke svar og tas neste gang` : ""}.${sist.kategorier?.length ? ` Nye underkategorier: ${sist.kategorier.join(", ")}.` : ""}`));
     if (sist && sist.feil) kort.append(el("div", { class: "feilmelding", style: "margin-top:8px" }, sist.feil));
     const start = (alle) => async (e) => {
       e.currentTarget.disabled = true;
@@ -1184,14 +1235,15 @@
       visInnstillinger().catch(feil);
     };
     kort.append(el("div", { class: "ark-knapper", style: "margin-top:12px" },
-      t.forslag ? el("button", { class: "knapp", onclick: () => aiForslagArk() }, `Se ${t.forslag} forslag`) : null,
+      t.forslag ? el("button", { class: "knapp", onclick: () => aiForslagArk() }, `Se ${t.forslag} usikre`) : null,
       el("button", { class: `knapp ${t.forslag ? "sekundaer" : ""}`, disabled: !t.gjenstar, onclick: start(false) },
         t.gjenstar ? `Gå gjennom ${t.gjenstar} mottakere` : "Alle mottakere er sett")),
+      t.transaksjoner || t.egne ? el("button", { class: "knapp noytral bred", style: "margin-top:10px", onclick: () => aiLoggArk().catch(feil) }, "Se hva AI-en har gjort") : "",
       el("details", { style: "margin-top:10px" }, el("summary", { class: "forklaring", style: "cursor:pointer;font-weight:800" }, "Mer"),
         el("div", { class: "ark-knapper", style: "margin-top:8px" },
           el("button", { class: "knapp noytral", onclick: start(true) }, "Gå gjennom alt på nytt"),
           el("button", { class: "knapp noytral", onclick: async () => {
-            if (!confirm("Fjerne alt AI-en har sortert? Transaksjonene får tilbake kategorien fra reglene, og forslagene slettes.")) return;
+            if (!confirm("Fjerne alt AI-en har gjort på egen hånd, også kategoriene den har laget? Transaksjonene får tilbake kategorien fra reglene. Det dere har bestemt selv, beholdes.")) return;
             try { const r = await api("ai", { metode: "DELETE" }); toast(`${r.tilbakestilt} transaksjoner tilbakestilt`); } catch (er) { feil(er); }
             visInnstillinger().catch(feil);
           } }, "Angre alt fra AI"))));
@@ -1216,8 +1268,7 @@
       boks.replaceChildren(
         el("p", { class: "forklaring" }, `${liste.length} ${liste.length === 1 ? "mottaker" : "mottakere"}. Godtar dere et forslag, gjelder det alle kjøp hos mottakeren – også nye.`),
         el("ul", { class: "liste", style: "margin-top:8px" }, liste.map((f) => {
-          const sel = el("select", { "aria-label": `Kategori for ${f.motpart}` },
-            kats.map((k) => el("option", { value: k.id, selected: k.id === f.kategori_id }, `${k.ikon} ${k.navn}`)));
+          const sel = katSelect(kats, f.kategori_id, `Kategori for ${f.motpart}`);
           return el("li", { class: "ai-forslag" },
             el("div", { class: "tx-navn" }, f.motpart, " ", el("span", { class: `merke ${merke[f.sikkerhet] || ""}` }, f.sikkerhet)),
             el("div", { class: "tx-under" }, `${f.antall} ${f.antall === 1 ? "kjøp" : "kjøp"} · nå: ${f.forrige ? `${f.forrige_ikon} ${f.forrige}` : "ingen kategori"}${f.grunn ? ` · «${f.grunn}»` : ""}`),
@@ -1229,11 +1280,54 @@
     tegn();
     const sikre = () => liste.filter((f) => f.sikkerhet === "høy").map((f) => f.nokkel);
     visArk(
-      el("h3", {}, "🤖 Forslag fra AI-en"),
+      el("h3", {}, "🤖 AI-en er usikker på disse"),
       boks,
       el("div", { class: "ark-knapper" },
         el("button", { class: "knapp noytral", onclick: () => { lukkArk(); visAktiv(); } }, "Lukk"),
         el("button", { class: "knapp sekundaer", onclick: () => { const n = sikre(); if (n.length) svar(n, true); else toast("Ingen sikre forslag igjen"); } }, "Godta alle sikre")));
+  }
+  // Alt AI-en har gjort på egen hånd. Velg en annen kategori for å flytte – da er mottakeren låst for AI-en.
+  async function aiLoggArk() {
+    const d = await api("ai/logg");
+    await lastKategorier();
+    const kats = d.valg.filter((k) => k.gruppe !== "overforing");
+    const sok = el("input", { type: "search", placeholder: "Søk etter mottaker eller kategori", "aria-label": "Søk" });
+    const liste = el("ul", { class: "liste" });
+    let grense = 50;
+    const bestem = async (f, li, data, tekst) => {
+      try {
+        await api("ai/forslag", { metode: "POST", data: { nokler: [f.nokkel], ...data } });
+        d.mottakere = d.mottakere.filter((x) => x !== f);
+        li.remove();
+        toast(tekst);
+      } catch (e) { feil(e); }
+    };
+    const tegn = () => {
+      const q = sok.value.trim().toLowerCase();
+      const treff = d.mottakere.filter((f) => !q || `${f.motpart} ${f.kategori}`.toLowerCase().includes(q));
+      liste.replaceChildren(...treff.slice(0, grense).map((f) => {
+        const sel = katSelect(kats, f.kategori_id, `Kategori for ${f.motpart}`);
+        const li = el("li", { class: "ai-forslag" },
+          el("div", { class: "tx-navn" }, f.motpart),
+          el("div", { class: "tx-under" }, `${f.antall} kjøp · før: ${f.forrige ? `${f.forrige_ikon} ${f.forrige}` : "ingen kategori"}${f.grunn ? ` · «${f.grunn}»` : ""}`),
+          el("div", { class: "ai-valg" }, sel,
+            el("button", { class: "knapp liten noytral", title: "Tilbake til det som sto der før", onclick: () => bestem(f, li, { godta: false }, "Satt tilbake") }, "Angre")));
+        sel.addEventListener("change", () => bestem(f, li, { godta: true, kategori_id: Number(sel.value) }, `${f.motpart} er flyttet`));
+        return li;
+      }), treff.length > grense ? el("li", {}, el("button", { class: "vis-mer", onclick: () => { grense += 100; tegn(); } }, `Vis flere (${treff.length - grense})`)) : "",
+        treff.length ? "" : el("li", {}, el("p", { class: "tom" }, q ? "Ingen treff." : "Ingenting å se på.")));
+    };
+    sok.addEventListener("input", () => { grense = 50; tegn(); });
+    tegn();
+    visArk(
+      el("h3", {}, "🤖 Dette har AI-en gjort"),
+      el("p", { class: "forklaring" }, "Velg en annen kategori for å flytte mottakeren. Da gjelder valget deres for alle kjøp der, også nye, og AI-en rører den ikke igjen."),
+      d.kategorier.length ? [el("div", { class: "ark-etikett" }, "Underkategorier den har laget"),
+        el("div", { class: "katvalg" }, d.kategorier.map((k) => el("button", { onclick: () => redigerKategori(k, () => aiLoggArk().catch(feil)) },
+          el("span", {}, k.ikon), el("div", {}, k.navn, el("small", {}, `${k.hoved || ""} · ${k.antall} kjøp`)))))] : null,
+      el("div", { class: "ark-etikett" }, `Mottakere (${d.mottakere.length})`),
+      sok, liste,
+      el("div", { class: "ark-knapper" }, el("button", { class: "knapp", onclick: () => { lukkArk(); visAktiv(); } }, "Ferdig")));
   }
   function visAktiv() {
     if (S.fane === "innstillinger") visInnstillinger().catch(feil);

@@ -3,14 +3,15 @@
 Pengeboka kaller selv tjenesten ai_task.generate_data i Home Assistant. Hvilken modell som svarer,
 bestemmer dere der – er AI-oppgaven en lokal modell (f.eks. Ollama), forlater ingenting huset.
 
-Slik virker det (ingenting endres uten at reglene under tillater det):
+Slik virker det:
   * Transaksjonene samles per mottaker («Kiwi», «Vipps: Ola Nordmann» …), så AI-en vurderer hver
     mottaker én gang, ikke hver transaksjon.
   * Bare det som ikke er satt for hånd eller av en egen regel, sendes. Overføringer sendes ikke.
-  * AI-en svarer med en kategori og hvor sikker den er. Sikre forslag for mottakere uten kategori
-    brukes med en gang (kan slås av). Alt annet – og alt som ville endret en kategori – blir et
-    forslag dere godtar eller avviser.
-  * Et godtatt forslag gjelder også nye kjøp hos samme mottaker, uten å spørre AI-en igjen.
+  * AI-en svarer med kategori og hvor sikker den er. Er den sikker nok, brukes svaret med en gang
+    (kan slås av) og havner i loggen; er den usikker, spør den dere.
+  * Den kan ønske seg nye underkategorier. De lages først når flere mottakere trenger dem, og bare
+    innenfor grensene i logikk.py. Hovedkategorier lager den aldri.
+  * Det dere retter, er låst: AI-en rører det ikke igjen, og får se det som eksempel neste gang.
 """
 from __future__ import annotations
 
@@ -114,28 +115,37 @@ def tolk(tekst: str) -> list[dict]:
     return [x for x in d if isinstance(x, dict)]
 
 
-def instruksjon(kategorier: list[dict], grupper: list[dict]) -> str:
-    gruppe = {"utgift": "utgift", "inntekt": "inntekt", "sparing": "sparing"}
-    kat = "\n".join(f"{k['id']}: {k['navn']} ({gruppe.get(k['gruppe'], k['gruppe'])})" for k in kategorier)
+def instruksjon(kategorier: list[dict], grupper: list[dict], laerdom: list[dict] = (), onsker: list[str] = (), lag: bool = True) -> str:
+    kat = "\n".join(f"{'   - ' if k['forelder_id'] else ''}{k['id']}: {k['navn']}{'' if k['forelder_id'] else ' (' + k['gruppe'] + ')'}"
+                    for k in kategorier)
     linjer = []
     for i, g in enumerate(grupper, 1):
         retning = "penger inn" if g["typisk_ore"] > 0 else "penger ut"
         linjer.append(f"{i}. {g['motpart']} | eksempel: {g['eksempel'][:90]} | {g['antall']} stk, typisk "
                       f"{abs(g['typisk_ore']) / 100:.0f} kr {retning} | nå: {g['naa'] or 'ingen kategori'}")
-    return (
-        "Du hjelper en norsk familie å sortere banktransaksjoner i kategorier i husholdningsbudsjettet.\n"
-        "Hver linje under er én mottaker eller avsender, med et eksempel på bankteksten.\n\n"
-        f"Kategorier (id: navn (type)):\n{kat}\n\n"
-        f"Mottakere:\n" + "\n".join(linjer) + "\n\n"
-        "Velg den kategorien som passer best for hver linje. Regler:\n"
-        "- Penger ut skal ha en kategori av typen utgift eller sparing, penger inn en av typen inntekt.\n"
-        "- Kjente butikker og tjenester: velg ut fra hva de selger (Kiwi = dagligvarer, Ruter = transport, Netflix = abonnement/underholdning).\n"
-        "- Vipps eller overføring til en privatperson er ofte uklart: bruk lav sikkerhet, eller null hvis du ikke vet.\n"
-        "- Gjett ikke. Bruk null som kategori når du er usikker.\n"
-        "- sikkerhet er \"høy\" bare når du er helt sikker.\n\n"
-        "Svar bare med en JSON-liste, én rad per linje, uten annen tekst:\n"
-        '[{"nr": 1, "kategori": 12, "sikkerhet": "høy", "grunn": "dagligvarebutikk"}]'
-    )
+    t = ("Du hjelper en norsk familie å sortere banktransaksjoner i kategorier i husholdningsbudsjettet.\n"
+         "Hver linje under er én mottaker eller avsender, med et eksempel på bankteksten.\n\n"
+         f"Kategorier (id: navn). Underkategorier er rykket inn under hovedkategorien:\n{kat}\n\n")
+    if laerdom:
+        t += ("Familien har selv bestemt dette. Følg samme tankegang for lignende mottakere:\n"
+              + "\n".join(f"- {x['motpart']} → {x['kategori_id']}: {x['kategori']}" for x in laerdom) + "\n\n")
+    t += ("Mottakere:\n" + "\n".join(linjer) + "\n\n"
+          "Velg den kategorien som passer best for hver linje. Regler:\n"
+          "- Velg en underkategori når en passer. Passer ingen, bruk id-en til hovedkategorien.\n"
+          "- Penger ut skal ha en utgift eller sparing, penger inn en inntekt.\n"
+          "- Kjente butikker og tjenester: velg ut fra hva de selger.\n"
+          "- Matbutikker skal alltid være Dagligvarer.\n"
+          "- Vipps eller overføring til en privatperson er ofte uklart: bruk lav sikkerhet, eller null hvis du ikke vet.\n"
+          "- Gjett ikke. Bruk null som kategori når du er usikker.\n"
+          "- sikkerhet er \"høy\" bare når du er helt sikker, ellers \"middels\" eller \"lav\".\n")
+    if lag:
+        t += ("- Mangler det en underkategori som flere mottakere ville hatt nytte av, kan du foreslå et kort norsk navn i \"ny\". "
+              "\"kategori\" skal da være id-en til hovedkategorien den hører under. Gjør det sjelden, aldri for bare én butikk, "
+              "og aldri når en som finnes, er god nok.\n")
+        if onsker:
+            t += f"  Allerede foreslått (bruk nøyaktig samme navn når det passer): {', '.join(onsker)}\n"
+    return t + ("\nSvar bare med en JSON-liste, én rad per linje, uten annen tekst:\n"
+                '[{"nr": 1, "kategori": 12, "ny": null, "sikkerhet": "høy", "grunn": "kort grunn"}]')
 
 
 # ---------------------------------------------------------------- jobben som går gjennom alt
@@ -161,13 +171,14 @@ class Jobb:
                 raise AIfeil("Velg en AI-oppgave først")
             grupper = pb.ai_grupper(alle=alle)
             self._stopp.clear()
-            self.status = {"kjorer": True, "totalt": len(grupper), "gjort": 0, "nye": 0, "brukt": 0, "feil": None,
+            self.status = {"kjorer": True, "totalt": len(grupper), "gjort": 0, "nye": 0, "brukt": 0, "feil": None, "hoppet": 0, "kategorier": [],
                            "startet": datetime.now().astimezone().isoformat(timespec="seconds"), "av": av, "stille": stille}
         threading.Thread(target=self._kjor, args=(pb, entity, grupper), daemon=True, name="ai-kategorier").start()
         return self.info()
 
     def _kjor(self, pb, entity: str, grupper: list[dict]) -> None:
         kategorier = [k for k in pb.kategorier(alle=False) if k["gruppe"] in ("utgift", "inntekt", "sparing")]
+        lag = bool(pb.db.innstilling("ai_auto", True) and pb.db.innstilling("ai_lag", True))
         feil_pa_rad = 0
         try:
             for i in range(0, len(grupper), PORSJON):
@@ -175,19 +186,25 @@ class Jobb:
                     break
                 del_ = grupper[i:i + PORSJON]
                 try:
-                    svar = tolk(spor(entity, instruksjon(kategorier, del_)))
+                    svar = tolk(spor(entity, instruksjon(kategorier, del_, pb.ai_laerdom(), pb.ai_onsker(), lag)))
                     feil_pa_rad = 0
                 except AIfeil as e:
                     feil_pa_rad += 1
                     log.warning("AI-porsjon feilet: %s", e)
                     if feil_pa_rad >= 3:
                         raise
-                    svar = []
+                    with self.lås:          # ikke lagret – disse spørres det om igjen neste gang
+                        self.status["gjort"] += len(del_)
+                        self.status["hoppet"] += len(del_)
+                    continue
                 r = pb.lagre_ai_svar(del_, svar)
                 with self.lås:
                     self.status["gjort"] += len(del_)
                     self.status["nye"] += r["forslag"]
                     self.status["brukt"] += r["brukt"]
+            nye = pb.lag_ai_kategorier()
+            with self.lås:
+                self.status["kategorier"] = nye
         except Exception as e:  # noqa: BLE001 – vises i appen
             log.exception("AI-gjennomgangen stoppet")
             with self.lås:

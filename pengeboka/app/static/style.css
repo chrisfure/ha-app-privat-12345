@@ -389,8 +389,9 @@ table.eksempel td.b { text-align: right; font-weight: 800; font-variant-numeric:
   .dag-hode { margin: 16px 10px 4px; }
 
   /* Budsjett, faste, import og innstillinger i flere kolonner */
-  .budliste { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
-  .budliste .budrad:nth-child(2) { border-top: 0; }
+  .budliste { columns: 2; column-gap: 32px; }
+  .budliste .budrad { break-inside: avoid; }
+  .budliste .budrad.under { break-before: avoid; }
   .rute-liste { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
   .rute-liste li:nth-child(2) .txrad { border-top: 0; }
   .rute-filer { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); align-items: start; }
@@ -467,3 +468,26 @@ table.eksempel td.b { text-align: right; font-weight: 800; font-variant-numeric:
 .ai-forslag .tx-under { font-size: 13px; color: var(--dempet); font-weight: 600; margin-top: 2px; }
 .ai-valg { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
 .ai-valg select { flex: 1; min-width: 0; }
+
+/* ---- hoved- og underkategorier ---- */
+.underliste { list-style: none; margin: 0 0 8px 16px; padding: 0 0 0 12px; border-left: 3px solid var(--linje); }
+.underliste[hidden] { display: none; }
+.katrad.under { padding: 8px 0; }
+.katrad.under .k-navn, .katrad.under .k-tall { font-size: 15px; font-weight: 700; }
+.underliste li:first-child .katrad { border-top: 0; }
+.katrad.har-under .k-navn::after { content: "▾"; display: inline-block; margin-left: 6px; color: var(--dempet); font-size: 13px; transform: rotate(-90deg); transition: transform .15s; }
+.katrad.har-under.apen .k-navn::after { transform: none; }
+.alle-tx { padding: 8px 0; min-height: 40px; }
+.budrad.under { padding-left: 22px; }
+.budrad.under .b-navn { font-weight: 700; }
+.kathoved { border-radius: 14px; background: var(--flate-2); margin-bottom: 8px; }
+.kathoved summary { min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 14px; font-weight: 800; cursor: pointer; list-style: none; }
+.kathoved summary::-webkit-details-marker { display: none; }
+.kathoved summary::after { content: "▾"; margin-left: auto; color: var(--dempet); transform: rotate(-90deg); transition: transform .15s; }
+.kathoved[open] summary::after { transform: none; }
+.kathoved summary span { font-size: 18px; }
+.kathoved .katvalg { padding: 0 10px 10px; }
+.kathoved .katvalg button:not(.valgt) { background: var(--flate); }
+.katvalg button small { display: block; font-size: 12px; font-weight: 600; color: var(--dempet); }
+.katvalg button > div { min-width: 0; overflow-wrap: anywhere; }
+.alle-tx { font-weight: 800; font-size: 14px; color: var(--aksent); }
