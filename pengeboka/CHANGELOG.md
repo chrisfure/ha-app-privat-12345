@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 0.9.1
+
+- Rettet: AI-hjelpen fikk ikke kontakt med Home Assistant («mangler tilgang»).
+
 ## 0.9.0
 
 - **Valgfri AI-hjelp til kategorier** gjennom en AI-oppgave i Home Assistant, for eksempel en lokal modell. AI-en ser på hver mottaker én gang; sikre svar for mottakere uten kategori brukes med en gang, resten blir forslag dere godtar eller avviser. Godtatte forslag gjelder også nye kjøp. Kategorier satt for hånd og egne regler røres aldri.

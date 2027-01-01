@@ -37,7 +37,19 @@ class AIfeil(Exception):
 
 
 def _token() -> str:
-    return os.environ.get("SUPERVISOR_TOKEN") or os.environ.get("HASSIO_TOKEN") or ""
+    # Under s6-overlay får ikke selve programmet miljøvariablene til containeren – nøkkelen ligger i en fil
+    t = os.environ.get("SUPERVISOR_TOKEN") or os.environ.get("HASSIO_TOKEN")
+    if t:
+        return t
+    for sti in ("/run/s6/container_environment/SUPERVISOR_TOKEN", "/var/run/s6/container_environment/SUPERVISOR_TOKEN"):
+        try:
+            with open(sti, encoding="utf-8") as f:
+                t = f.read().strip()
+            if t:
+                return t
+        except OSError:
+            continue
+    return ""
 
 
 def _ha(metode: str, sti: str, data=None, tidsavbrudd: int = 20):
